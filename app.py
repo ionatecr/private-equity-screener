@@ -16,6 +16,7 @@ CARPETA_DATOS = Path(__file__).resolve().parent/"Datos"
 ratios=scoring.poner_sector(pd.read_csv(CARPETA_DATOS/"ratios.csv"))
 #print(ratios)
 predicciones=pd.read_csv(CARPETA_DATOS/"predicciones.csv")
+metricas =pd.read_csv(CARPETA_DATOS/"metricas_modelos.csv")
 
 YEAR_DATOS =scoring.ultimo_year_completo(ratios)
 
@@ -51,6 +52,46 @@ def formato_millones(valor):
     if pd.isna(valor):
         return "-"
     return str(round(valor/1000000))+" M"
+
+
+def figura_modelos():
+    fig=make_subplots(rows=1, cols=2 ,subplot_titles = ["Margen EBITDA","Crecimiento de ingresos"])
+    objetivos = ["margen_ebitda", "crecimiento_ingresos"]
+    for i in range(len(objetivos)):
+        df =metricas[metricas["objetivo"]==objetivos[i]]
+        fig.add_trace(go.Bar(x= df["modelo"],y=df["MAE"] * 100,marker_color="#1f77b4",showlegend=False),row=1,col=i+1)
+    fig.update_yaxes(title_text="Error medio absoluto (puntos)",row =1,col =1)
+    fig.update_layout(height=400)
+    return fig
+
+
+def texto_modelos():
+    nombres={"margen_ebitda": "el margen EBITDA", "crecimiento_ingresos": "el crecimiento de ingresos"}
+    texto=[]
+    for objetivo in nombres:
+        df=metricas[metricas["objetivo"]== objetivo]
+        ingenuo= df[df["modelo"]=="Igual que este año"]["MAE"].iloc[0]
+        mejor= df.sort_values("MAE").iloc[0]
+        if mejor["modelo"] == "Igual que este año":
+            texto.append(html.P("Para "+nombres[objetivo]+" ningún modelo mejora a suponer que el año que viene será igual que este."))
+        else:
+            mejora=(ingenuo-mejor["MAE"])/ingenuo
+            texto.append(html.P("Para "+nombres[objetivo]+" gana "+mejor["modelo"]+" con un "+str(round(mejora * 100))+" % menos de error que el modelo sencillo."))
+    return texto
+
+
+def tabla_metricas():
+    filas=[html.Tr([html.Th("Objetivo"),html.Th("Modelo"),html.Th("MAE") , html.Th("RMSE"),html.Th("R²")])]
+    for i in range(len(metricas)):
+        fila=metricas.iloc[i]
+        filas.append(html.Tr([
+            html.Td(NOMBRES_CRITERIOS[fila["objetivo"]]),
+            html.Td(fila["modelo"]),
+            html.Td(str(round(fila["MAE"],4))),
+            html.Td(str(round(fila["RMSE"],4))),
+            html.Td(str(round(fila["R2"], 3))) ,
+        ]))
+    return html.Table(filas, style ={"width": "100%"})
 
 
 def crear_pregunta(clave):
@@ -164,6 +205,17 @@ app.layout=html.Div(
                 ],
             ) ,
         ]),
+        dcc.Tab(label="Modelos",children= [
+            html.Div(
+                style={"backgroundColor": "white","padding": "15px","margin": "10px", "border": "1px solid #dddddd","borderRadius": "5px"},
+                children=[
+                    html.P("Modelos entrenados con todas las empresas a la vez y probados en los últimos años, comparados con suponer que el año que viene será igual que este."),
+                    html.Div(texto_modelos()),
+                    dcc.Graph(figure=figura_modelos()) ,
+                    tabla_metricas(),
+                ],
+            ) ,
+        ]),
         ]),
     ],
 )
@@ -270,7 +322,9 @@ def ficha_empresa(ticker):
         year_pred=prediccion["year_prediccion"].iloc[0]
         margen_pred=prediccion["pred_margen_ebitda"].iloc[0]
         fig.add_trace(go.Scatter(x=[year_pred],y=[margen_pred * 100], name="Margen previsto (%)",mode="markers" , marker=dict(size=12, symbol="star")), secondary_y=True)
-        datos.append(html.Div([html.P("Margen previsto "+str(year_pred)) , html.H3(formato_porcentaje(margen_pred))]))
+        crecimiento_pred=prediccion["pred_crecimiento_ingresos"].iloc[0]
+        datos.append(html.Div([html.P("Margen previsto "+str(year_pred)),html.H3(formato_porcentaje(margen_pred)),html.P(prediccion["modelo_margen_ebitda"].iloc[0])]))
+        datos.append(html.Div([html.P("Crecimiento previsto "+str(year_pred)),html.H3(formato_porcentaje(crecimiento_pred)),html.P(prediccion["modelo_crecimiento_ingresos"].iloc[0])]))
     fig.update_layout(title=ticker+": ingresos y margen EBITDA")
     return datos,fig
 
