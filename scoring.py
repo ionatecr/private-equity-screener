@@ -121,6 +121,7 @@ def puntuar(ratios,pesos,umbrales,year = None):
             percentil=1-percentil+1/len(df)
         percentil=percentil.fillna(0.5)
         #print(percentil)
+        df["percentil_"+criterio]=percentil * 100
         df["aporte_"+criterio]=percentil * pesos[criterio] * 100
         df["score"]=df["score"]+df["aporte_"+criterio]
     df["score"]=df["score"].round(1)

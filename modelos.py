@@ -64,9 +64,20 @@ def metricas(y_real,y_pred):
     return mae,rmse,r2
 
 
+def detalle_test(test,metrica,nombre,y_real,y_pred):
+    detalle=test[["ticker","year"]].copy()
+    detalle["year_objetivo"]=detalle["year"]+1
+    detalle["objetivo"]=metrica
+    detalle["modelo"]=nombre
+    detalle["real"]=y_real.values
+    detalle["prediccion"]=list(y_pred)
+    return detalle[["ticker","year_objetivo","objetivo","modelo","real","prediccion"]]
+
+
 def evaluar(panel,year_corte):
     filas = []
     mejores={}
+    detalles=[]
     for metrica in OBJETIVOS:
         objetivo=OBJETIVOS[metrica]
         datos=panel[panel[objetivo].notna()]
@@ -79,6 +90,7 @@ def evaluar(panel,year_corte):
         #print(train)
         mae,rmse , r2=metricas(y_test, test[metrica])
         filas.append({"objetivo": metrica, "modelo": "Igual que este año", "MAE": mae,"RMSE": rmse , "R2": r2})
+        detalles.append(detalle_test(test,metrica,"Igual que este año",y_test,test[metrica]))
         mejor_mae= mae
         mejores[metrica]= "Igual que este año"
         modelos=crear_modelos()
@@ -88,10 +100,11 @@ def evaluar(panel,year_corte):
             y_pred=modelo.predict(X_test)
             mae,rmse , r2=metricas(y_test,y_pred)
             filas.append({"objetivo": metrica,"modelo": nombre,"MAE": mae,"RMSE": rmse , "R2": r2})
+            detalles.append(detalle_test(test,metrica,nombre,y_test,y_pred))
             if mae < mejor_mae:
                 mejor_mae = mae
                 mejores[metrica]=nombre
-    return pd.DataFrame(filas),mejores
+    return pd.DataFrame(filas),mejores,pd.concat(detalles)
 
 
 def predecir(panel,mejores):
@@ -119,16 +132,17 @@ def entrenar_todo(ratios):
     panel=preparar_panel(ratios)
     ultimo= int(panel[panel["margen_siguiente"].notna()]["year"].max())
     year_corte=ultimo-2
-    tabla,mejores=evaluar(panel ,year_corte)
+    tabla,mejores,detalle=evaluar(panel ,year_corte)
     #print(mejores)
     predicciones= predecir(panel, mejores)
-    return tabla, predicciones
+    return tabla, predicciones, detalle
 
 
 if __name__=="__main__":
     ratios = pd.read_csv(CARPETA_DATOS/"ratios.csv")
-    tabla, predicciones=entrenar_todo(ratios)
+    tabla, predicciones,detalle=entrenar_todo(ratios)
     tabla.to_csv(CARPETA_DATOS/"metricas_modelos.csv", index=False)
     predicciones.to_csv(CARPETA_DATOS/"predicciones.csv" ,index=False)
+    detalle.to_csv(CARPETA_DATOS/"backtest_modelos.csv",index=False)
     print(tabla)
     print(predicciones[["ticker","year_prediccion" , "pred_margen_ebitda","pred_crecimiento_ingresos"]].head(10))
