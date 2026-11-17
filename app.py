@@ -97,6 +97,12 @@ def formato_veces(valor):
     return str(valor)+"x"
 
 
+def formato_puntos(valor):
+    if pd.isna(valor):
+        return "-"
+    return str(round(valor * 100, 1))+" puntos"
+
+
 def formato_millones(valor):
     if pd.isna(valor):
         return "-"
@@ -202,44 +208,26 @@ def mejor_modelo(objetivo):
     return df.sort_values("MAE").iloc[0]["modelo"]
 
 
-def kpis_modelos():
-    tarjetas =[]
-    for objetivo in OBJETIVOS_MODELOS:
-        mejor=mejor_modelo(objetivo)
-        nombre=OBJETIVOS_MODELOS[objetivo][0]
-        texto_margen=OBJETIVOS_MODELOS[objetivo][2]
-        tarjetas.append(kpi("Aciertos en "+nombre,str(round(aciertos(objetivo,mejor) * 100))+" %", "con "+mejor+": predicción a menos de "+texto_margen+" del dato real"))
-        tarjetas.append(kpi("Modelo sencillo",str(round(aciertos(objetivo, "Igual que este año") * 100))+" %","suponer que el año que viene es igual que este"))
-    return fila_kpis(tarjetas)
-
-
-def texto_modelos():
-    texto=[]
-    for objetivo in OBJETIVOS_MODELOS:
-        df=metricas[metricas["objetivo"]== objetivo]
-        ingenuo= df[df["modelo"]=="Igual que este año"]["MAE"].iloc[0]
-        mejor= df.sort_values("MAE").iloc[0]
-        nombre=OBJETIVOS_MODELOS[objetivo][0]
-        if mejor["modelo"] == "Igual que este año":
-            texto.append(html.P("Para "+nombre+" ningún modelo mejora a suponer que el año que viene será igual que este, así que esa es la predicción que usa la herramienta."))
-        else:
-            mejora=(ingenuo-mejor["MAE"])/ingenuo
-            texto.append(html.P("Para "+nombre+" gana "+mejor["modelo"]+", con un "+str(round(mejora * 100))+" % menos de error que el modelo sencillo."))
-    return texto
-
-
-def figura_aciertos():
-    fig=make_subplots(rows=1, cols=2 ,subplot_titles = ["Margen EBITDA","Crecimiento de ingresos"])
-    objetivos=list(OBJETIVOS_MODELOS)
-    for i in range(len(objetivos)):
-        df =metricas[metricas["objetivo"]==objetivos[i]]
-        valores=[]
-        for modelo in df["modelo"]:
-            valores.append(aciertos(objetivos[i], modelo) * 100)
-        fig.add_trace(go.Bar(x=df["modelo"],y=valores,marker_color="#1f77b4",showlegend = False),row = 1,col=i+1)
-    fig.update_yaxes(title_text="% de predicciones acertadas",range=[0, 100],row=1,col= 1)
-    fig.update_layout(height=380)
-    return fig
+def bloque_modelo(objetivo):
+    mejor=mejor_modelo(objetivo)
+    nombre=OBJETIVOS_MODELOS[objetivo][0]
+    margen=OBJETIVOS_MODELOS[objetivo][2]
+    df=metricas[metricas["objetivo"]==objetivo]
+    ingenuo= df[df["modelo"]=="Igual que este año"]["MAE"].iloc[0]
+    mae_mejor= df[df["modelo"]==mejor]["MAE"].iloc[0]
+    if mejor=="Igual que este año":
+        frase="Ningún modelo mejora a suponer que el año que viene será igual que este, así que la herramienta usa esa predicción."
+    else:
+        mejora = (ingenuo-mae_mejor)/ingenuo
+        frase="Gana "+mejor+": se equivoca un "+str(round(mejora * 100))+" % menos que suponer que el año que viene será igual que este."
+    tarjetas= [kpi("Aciertos del modelo elegido",str(round(aciertos(objetivo,mejor) * 100))+" %","con "+mejor+", a menos de "+margen+" del dato real")]
+    if mejor!="Igual que este año":
+        tarjetas.append(kpi("Aciertos del modelo sencillo", str(round(aciertos(objetivo, "Igual que este año") * 100))+" %", "suponer que el año que viene es igual que este"))
+    return html.Div(children=[
+        html.H4("Predecir "+nombre,style ={"margin": "15px 0 5px 0"}),
+        html.P(frase),
+        fila_kpis(tarjetas),
+    ])
 
 
 def figura_real_prediccion():
@@ -320,6 +308,14 @@ vista_ranking=html.Div(
         ]),
         html.Div(id="kpis_ranking"),
         tarjeta("Empresas ordenadas de mayor a menor score",[html.Div(id = "tabla_ranking")],"Haz clic en una empresa para abrir su ficha."),
+        tarjeta("Por qué puntúan las mejores",[dcc.Graph(id="figura_aportes")], "Cuánto suma cada criterio al score de las 10 primeras con tu tesis."),
+        html.Div(
+            style={"display": "flex","gap": "15px"},
+            children=[
+                html.Div(style={"flex": "1" , "minWidth": "0"}, children=[tarjeta("Mapa de empresas",[dcc.Graph(id="figura_mapa")],"Crecimiento frente a margen EBITDA. Cuanto más grande y más oscuro el punto, mayor score.")]),
+                html.Div(style={"flex": "1","minWidth": "0"},children=[tarjeta("Score medio por sector" , [dcc.Graph(id="figura_sectores")],"Entre paréntesis, el número de empresas del sector.")]),
+            ],
+        ),
     ],
 )
 
@@ -338,6 +334,8 @@ vista_empresa=html.Div(
         tarjeta("Rendimiento pasado",[html.Div(id="kpis_pasado"), dcc.Graph(id= "figura_historico")],"Ingresos y margen EBITDA de los últimos años."),
         tarjeta("Crecimiento futuro",[html.Div(id= "kpis_futuro")],"Previsión del año siguiente con los modelos de la sección Modelos.") ,
         tarjeta("Salud financiera", [html.Div(id="kpis_salud"),dcc.Graph(id="figura_salud")],"Deuda, caja generada e inversión.") ,
+        tarjeta("Frente a su sector",[dcc.Graph(id="figura_sector")],"La empresa, la mediana de su sector y la mediana de todo el universo.") ,
+        tarjeta("Evolución de su puesto",[html.P(id = "texto_puesto"), dcc.Graph(id="figura_puesto")],"Puesto que habría tenido cada año con tu tesis. El 1 es el mejor."),
         tarjeta("Encaje con tu tesis",[dcc.Graph(id = "figura_encaje"),html.Div(id="tabla_tesis")], "Dónde puntúa mejor y cómo cambia su puesto según la tesis."),
         tarjeta(
             "Simulador de operación" ,
@@ -368,15 +366,20 @@ vista_modelos =html.Div(
     style={"display": "none"},
     children=[
         html.H1("¿Cuánto podemos fiarnos de los modelos?"),
-        html.P("Para que puedas comprobarlo, aquí está cómo habrían funcionado las predicciones y tu tesis en los últimos años.",style=estilo_ayuda),
-        tarjeta("Las predicciones",[
-            html.Div(texto_modelos()),
-            kpis_modelos(),
-            dcc.Graph(figure=figura_aciertos()),
-        ], "Se entrenan con los años anteriores y se prueban en los últimos tres, que el modelo no ha visto. Se comparan con suponer que el año que viene será igual que este."),
-        tarjeta("Predicción frente a realidad",[dcc.Graph(figure=figura_real_prediccion())], "Cada punto es una empresa y un año. Cuanto más cerca de la línea, más acierta."),
-        tarjeta("Métricas",[html.Div(id="tabla_metricas")]),
-        tarjeta("¿Habría funcionado tu tesis?",[html.Div(id="texto_backtest"), html.Div(id="kpis_backtest"), dcc.Graph(id="figura_backtest")],"Cada año se eligen las 10 mejores empresas con tu tesis y se mira qué pasó al año siguiente, frente a la mediana de todas."),
+        html.P("Tres pasos para comprobarlo: cómo se prueba, si aciertan las predicciones y si habría funcionado tu tesis.",style= estilo_ayuda),
+        tarjeta("Paso 1 · Cómo se prueba",[
+            html.P("Los modelos se entrenan con los años anteriores y se prueban en los últimos tres, que no han visto. Después se compara lo que predijeron con lo que pasó de verdad."),
+            html.P("El rival a batir es el modelo sencillo: suponer que el año que viene será igual que este."),
+        ]),
+        tarjeta("Paso 2 · ¿Aciertan las predicciones?",[
+            bloque_modelo("margen_ebitda"),
+            bloque_modelo("crecimiento_ingresos") ,
+            html.H4("Predicción frente a realidad",style={"margin": "20px 0 5px 0"}),
+            html.P("Cada punto es una empresa y un año. Cuanto más cerca de la línea, más acierta.",style=estilo_ayuda),
+            dcc.Graph(figure =figura_real_prediccion()),
+            html.Details([html.Summary("Ver métricas técnicas (MAE, RMSE y R²)"),html.Div(id="tabla_metricas")]),
+        ]),
+        tarjeta("Paso 3 · ¿Habría funcionado tu tesis?",[html.Div(id="texto_backtest"),html.Div(id="kpis_backtest"),dcc.Graph(id="figura_backtest")],"Cada año se eligen las 10 mejores empresas con tu tesis y se mira qué pasó al año siguiente, frente a la mediana de todas."),
     ],
 )
 
@@ -528,12 +531,16 @@ def guardar_tesis(crecimiento, caja,deuda,capex,tamano,horizonte, sectores_elegi
     Output("texto_ranking", "children"),
     Output("kpis_ranking", "children"),
     Output("tabla_ranking","children"),
+    Output("figura_aportes","figure"),
+    Output("figura_mapa","figure"),
+    Output("figura_sectores","figure"),
     Input("tesis_actual" ,"data") ,
     Input("filtro_top","value"),
 )
 def actualizar_ranking(datos , top):
     if datos is None:
-        return "" , [],""
+        vacio=figura_vacia("")
+        return "",[],"", vacio,vacio,vacio
     universo=ratios
     if datos["sectores"] is not None and len(datos["sectores"]) > 0:
         universo= ratios[ratios["sector"].isin(datos["sectores"])]
@@ -542,7 +549,8 @@ def actualizar_ranking(datos , top):
         ranking = ranking[ranking["cumple_deuda"]].copy()
         ranking["ranking"]=range(1,len(ranking)+1)
     if len(ranking)==0:
-        return "Ninguna empresa cumple los filtros.",[],""
+        vacio=figura_vacia("")
+        return "Ninguna empresa cumple los filtros.", [], "",vacio,vacio, vacio
     mejores= ranking.head(top)
     primera=ranking.iloc[0]
     cumplen=0
@@ -579,7 +587,27 @@ def actualizar_ranking(datos , top):
             html.Td(dcc.Link("Ver ficha →",href="/empresa/"+fila["ticker"])),
         ]))
     filas.append(html.Tbody(cuerpo))
-    return texto,tarjetas,html.Table(filas,style={"width": "100%"})
+    primeras=ranking.head(10)
+    aportes = go.Figure()
+    for criterio in NOMBRES_CRITERIOS:
+        aportes.add_trace(go.Bar(y=primeras["ticker"], x=primeras["aporte_"+criterio],name=NOMBRES_CRITERIOS[criterio],orientation="h",marker_color=COLORES[criterio]))
+    aportes.update_layout(barmode="stack",height=440,legend=dict(orientation="h",y=1.12))
+    aportes.update_yaxes(autorange="reversed")
+    aportes.update_xaxes(title ="Puntos de score")
+    mapa=go.Figure()
+    mapa.add_trace(go.Scatter(x=ranking["crecimiento_ingresos"] * 100,y= ranking["margen_ebitda"] * 100 ,text=ranking["ticker"],mode="markers",marker=dict(size=ranking["score"]/4+4, color=ranking["score"],colorscale="Blues",showscale=False,line=dict(width=1,color= "#555555"))))
+    mapa.update_xaxes(title = "Crecimiento de ingresos (%)")
+    mapa.update_yaxes(title="Margen EBITDA (%)")
+    mapa.update_layout(height=420)
+    por_sector=ranking.groupby("sector")["score"].agg(["mean" ,"count"]).sort_values("mean")
+    etiquetas=[]
+    for sector in por_sector.index:
+        etiquetas.append(sector+" ("+str(por_sector.loc[sector,"count"])+")")
+    sectores_fig=go.Figure()
+    sectores_fig.add_trace(go.Bar(y=etiquetas, x=por_sector["mean"].round(1),orientation="h",marker_color="#2f5bd3"))
+    sectores_fig.update_xaxes(title="Score medio")
+    sectores_fig.update_layout(height=420)
+    return texto,tarjetas ,html.Table(filas,style ={"width": "100%"}),aportes,mapa,sectores_fig
 
 
 @app.callback(
@@ -593,6 +621,9 @@ def actualizar_ranking(datos , top):
     Output("figura_salud" , "figure"),
     Output("figura_encaje","figure"),
     Output("tabla_tesis","children"),
+    Output("figura_sector", "figure"),
+    Output("texto_puesto", "children"),
+    Output("figura_puesto", "figure"),
     Input("url","pathname"),
     Input("tesis_actual" ,"data") ,
 )
@@ -600,7 +631,7 @@ def ficha_empresa(pathname,datos):
     ticker =ticker_de_url(pathname)
     if ticker is None or datos is None:
         vacio=figura_vacia("")
-        return "",vacio,"" , [],vacio, [],[],vacio,vacio,""
+        return "" ,vacio, "",[],vacio,[],[],vacio,vacio ,"",vacio,"",vacio
     df=ratios[ratios["ticker"]==ticker]
     #print(df)
     ultima=fila_de_empresa(df)
@@ -726,7 +757,44 @@ def ficha_empresa(pathname,datos):
         if len(fila_tesis)>0:
             cuerpo.append(html.Tr([html.Td(nombre), html.Td(str(fila_tesis["ranking"].iloc[0])+" de "+str(len(ranking_tesis))),html.Td(str(fila_tesis["score"].iloc[0]))]))
     filas.append(html.Tbody(cuerpo))
-    return cabecera, radar,lista, kpis_pasado,fig,kpis_futuro, kpis_salud,salud, encaje,html.Table(filas, style={"width": "100%"})
+    comparacion = go.Figure()
+    criterios_sector = ["crecimiento_ingresos","margen_ebitda","conversion_caja","capex_ventas"]
+    nombres_sector = []
+    valores_empresa=[]
+    valores_sector=[]
+    valores_universo =[]
+    for criterio in criterios_sector:
+        nombres_sector.append(NOMBRES_CRITERIOS[criterio])
+        valores_empresa.append(ultima[criterio] * 100)
+        valores_sector.append(del_sector[criterio].median() * 100)
+        valores_universo.append(universo[criterio].median() * 100)
+    comparacion.add_trace(go.Bar(x=nombres_sector,y=valores_empresa,name=ticker,marker_color="#2f5bd3"))
+    comparacion.add_trace(go.Bar(x= nombres_sector,y=valores_sector,name="Mediana de su sector", marker_color="#38bdf8"))
+    comparacion.add_trace(go.Bar(x=nombres_sector,y=valores_universo, name="Mediana del universo",marker_color="#aaaaaa"))
+    comparacion.update_yaxes(title="%")
+    comparacion.update_layout(barmode="group", height=360,legend=dict(orientation="h"))
+    years_puesto=[]
+    puestos=[]
+    for year in df[df["year"]<=YEAR_DATOS]["year"]:
+        ranking_year =scoring.puntuar(ratios,datos["pesos"],datos["umbrales"],year)
+        fila_year=ranking_year[ranking_year["ticker"]== ticker]
+        if len(fila_year)>0:
+            years_puesto.append(year)
+            puestos.append(fila_year["ranking"].iloc[0])
+    evolucion=go.Figure()
+    texto_puesto=""
+    if len(puestos)>1:
+        evolucion.add_trace(go.Scatter(x = years_puesto,y=puestos,mode="lines+markers",line=dict(color="#2f5bd3")))
+        evolucion.update_yaxes(autorange ="reversed", title="Puesto")
+        evolucion.update_xaxes(title="Año")
+        if puestos[-1]<puestos[0]:
+            texto_puesto="Ha subido del puesto "+str(puestos[0])+" en "+str(years_puesto[0])+" al "+str(puestos[-1])+" en "+str(years_puesto[-1])+"."
+        elif puestos[-1]>puestos[0]:
+            texto_puesto = "Ha bajado del puesto "+str(puestos[0])+" en "+str(years_puesto[0])+" al "+str(puestos[-1])+" en "+str(years_puesto[-1])+"."
+        else:
+            texto_puesto= "Se mantiene en el puesto "+str(puestos[0])+" entre "+str(years_puesto[0])+" y "+str(years_puesto[-1])+"."
+    evolucion.update_layout(height=320)
+    return cabecera, radar ,lista,kpis_pasado , fig,kpis_futuro,kpis_salud,salud,encaje,html.Table(filas,style ={"width": "100%"}),comparacion,texto_puesto, evolucion
 
 
 @app.callback(
@@ -852,11 +920,15 @@ def hacer_backtest(datos):
             gana=gana+1
     diferencia_crecimiento=(resultado["crecimiento_top"]-resultado["crecimiento_universo"]).mean()
     diferencia_margen=(resultado["margen_top"]-resultado["margen_universo"]).mean()
-    texto=html.P("Con tu tesis, el top 10 creció más que la mediana en "+str(gana)+" de "+str(len(resultado))+" años y su margen EBITDA fue de media "+formato_porcentaje(diferencia_margen)+" puntos mayor.")
-    tarjetas= fila_kpis([
+    if gana*2>len(resultado):
+        veredicto="Sí, en general."
+    else:
+        veredicto="No, en general."
+    texto=html.P(veredicto+" Con tu tesis, el top 10 creció más que la mediana en "+str(gana)+" de "+str(len(resultado))+" años y su margen EBITDA fue de media "+formato_puntos(diferencia_margen)+" mayor.")
+    tarjetas=fila_kpis([
         kpi("Años en que tu top 10 creció más", str(gana)+" / "+str(len(resultado)),"que la mediana del universo"),
-        kpi("Crecimiento extra medio",formato_porcentaje(diferencia_crecimiento), "puntos sobre la mediana"),
-        kpi("Margen extra medio",formato_porcentaje(diferencia_margen),"puntos sobre la mediana"),
+        kpi("Crecimiento extra medio",formato_puntos(diferencia_crecimiento),"sobre la mediana"),
+        kpi("Margen extra medio",formato_puntos(diferencia_margen),"sobre la mediana"),
     ])
     fig=make_subplots(rows=1,cols=2,subplot_titles= ["Crecimiento al año siguiente (%)","Margen EBITDA al año siguiente (%)"])
     fig.add_trace(go.Bar(x=resultado["year"],y=resultado["crecimiento_top"] * 100,name="Top 10 de tu tesis", marker_color="#1f77b4"),row =1 ,col =1)
