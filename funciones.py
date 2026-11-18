@@ -1,0 +1,110 @@
+import plotly.graph_objects as go
+from dash import html
+from plotly.subplots import make_subplots
+
+from datos import OBJETIVOS_MODELOS,TIPO_INTERES,YEAR_DATOS,detalle_modelos,metricas,ratios
+from componentes import fila_kpis,kpi
+
+def fila_de_empresa(df):
+    if YEAR_DATOS in list(df["year"]):
+        return df[df["year"] ==YEAR_DATOS].iloc[0]
+    return df[df["year"] == df["year"].max()].iloc[0]
+
+
+def ticker_de_url(pathname):
+    if pathname is None:
+        return None
+    if not pathname.startswith("/empresa/"):
+        return None
+    ticker=pathname.split("/")[2].upper()
+    if ticker in list(ratios["ticker"]):
+        return ticker
+    return None
+
+
+def vista_de_url(pathname):
+    if pathname is None or pathname=="/":
+        return "test"
+    if pathname.startswith("/empresa/"):
+        return "empresa"
+    for vista in ["ranking","modelos","comparar", "csv"]:
+        if pathname=="/"+vista:
+            return vista
+    return "test"
+
+
+def aciertos(objetivo,modelo):
+    df=detalle_modelos[(detalle_modelos["objetivo"]==objetivo) & (detalle_modelos["modelo"]==modelo)]
+    margen=OBJETIVOS_MODELOS[objetivo][1]
+    acierta=0
+    for i in range(len(df)):
+        if abs(df["real"].iloc[i]-df["prediccion"].iloc[i])<=margen:
+            acierta=acierta+1
+    return acierta/len(df)
+
+
+def mejor_modelo(objetivo):
+    df=metricas[metricas["objetivo"]==objetivo]
+    return df.sort_values("MAE").iloc[0]["modelo"]
+
+
+def bloque_modelo(objetivo):
+    mejor=mejor_modelo(objetivo)
+    nombre=OBJETIVOS_MODELOS[objetivo][0]
+    margen=OBJETIVOS_MODELOS[objetivo][2]
+    df=metricas[metricas["objetivo"]==objetivo]
+    ingenuo= df[df["modelo"]=="Igual que este año"]["MAE"].iloc[0]
+    mae_mejor= df[df["modelo"]==mejor]["MAE"].iloc[0]
+    if mejor=="Igual que este año":
+        frase="Ningún modelo mejora a suponer que el año que viene será igual que este, así que la herramienta usa esa predicción."
+    else:
+        mejora = (ingenuo-mae_mejor)/ingenuo
+        frase="Gana "+mejor+": se equivoca un "+str(round(mejora * 100))+" % menos que suponer que el año que viene será igual que este."
+    tarjetas= [kpi("Aciertos del modelo elegido",str(round(aciertos(objetivo,mejor) * 100))+" %","con "+mejor+", a menos de "+margen+" del dato real")]
+    if mejor!="Igual que este año":
+        tarjetas.append(kpi("Aciertos del modelo sencillo", str(round(aciertos(objetivo, "Igual que este año") * 100))+" %", "suponer que el año que viene es igual que este"))
+    return html.Div(children=[
+        html.H4("Predecir "+nombre,style ={"margin": "15px 0 5px 0"}),
+        html.P(frase),
+        fila_kpis(tarjetas),
+    ])
+
+
+def figura_real_prediccion():
+    fig=make_subplots(rows=1, cols=2 ,subplot_titles = ["Margen EBITDA","Crecimiento de ingresos"])
+    objetivos=list(OBJETIVOS_MODELOS)
+    for i in range(len(objetivos)):
+        mejor =mejor_modelo(objetivos[i])
+        df=detalle_modelos[(detalle_modelos["objetivo"]==objetivos[i]) & (detalle_modelos["modelo"]==mejor)]
+        fig.add_trace(go.Scatter(x= df["real"] * 100,y = df["prediccion"] * 100,text=df["ticker"], mode="markers",marker_color="#1f77b4",showlegend=False),row=1, col=i+1)
+        minimo=min(df["real"].min(),df["prediccion"].min()) * 100
+        maximo=max(df["real"].max(), df["prediccion"].max()) * 100
+        fig.add_trace(go.Scatter(x=[minimo,maximo],y=[minimo, maximo],mode="lines",line= dict(color= "#999999",dash= "dash") ,showlegend = False), row=1,col = i+1)
+        fig.update_xaxes(title_text="Dato real (%)" , row=1,col=i+1)
+    fig.update_yaxes(title_text = "Predicción (%)",row = 1,col=1)
+    fig.update_layout(height=420)
+    return fig
+
+
+def simular_operacion(ebitda0,ingresos0,crecimiento, margen,conversion,entrada, apalancamiento , salida,years):
+    equity=ebitda0 * (entrada-apalancamiento)
+    deuda =ebitda0 * apalancamiento
+    caja_acumulada=0
+    ingresos= ingresos0
+    ebitda=ebitda0
+    ebitdas = [ebitda0]
+    deudas=[deuda]
+    for year in range(years):
+        ingresos=ingresos * (1+crecimiento)
+        ebitda=ingresos * margen
+        caja_libre=ebitda * conversion-deuda * TIPO_INTERES
+        if caja_libre>0:
+            pago=min(caja_libre ,deuda)
+            deuda=deuda-pago
+            caja_acumulada=caja_acumulada+caja_libre-pago
+        else:
+            deuda=deuda-caja_libre
+        ebitdas.append(ebitda)
+        deudas.append(deuda)
+    equity_salida= ebitda * salida-deuda+caja_acumulada
+    return equity, equity_salida,ebitdas,deudas
