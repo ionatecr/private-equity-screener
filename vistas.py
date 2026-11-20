@@ -2,7 +2,7 @@ from dash import dcc, html
 
 import scoring
 from datos import TIPO_INTERES,options_sectores,options_tesis,options_top
-from componentes import crear_pregunta,estilo_ayuda,estilo_boton,estilo_boton_grande,slider_simulador,tarjeta
+from componentes import crear_pregunta,seccion, estilo_ayuda, estilo_boton,estilo_boton_grande,slider_simulador,tarjeta
 from funciones import bloque_modelo,figura_real_prediccion
 
 vista_test=html.Div(
@@ -59,6 +59,7 @@ vista_empresa=html.Div(
     style={"display": "none"},
     children=[
         html.Div(id="ficha_cabecera"),
+        seccion("resumen","Resumen"),
         html.Div(
             style={"display": "flex","gap": "15px"},
             children=[
@@ -66,12 +67,19 @@ vista_empresa=html.Div(
                 html.Div(style ={"flex": "1"},children=[tarjeta("Comprobaciones",[html.Div(id="lista_checks")],"Resumen de fortalezas y riesgos con tu tesis.")]),
             ],
         ),
+        seccion("finanzas","Finanzas"),
         tarjeta("Rendimiento pasado",[html.Div(id="kpis_pasado"), dcc.Graph(id= "figura_historico")],"Ingresos y margen EBITDA de los últimos años."),
-        tarjeta("Crecimiento futuro",[html.Div(id= "kpis_futuro")],"Previsión del año siguiente con los modelos de la sección Modelos.") ,
+        tarjeta("Datos financieros",[html.Div(id="tabla_financiera")],"Cifras de los últimos años. Los importes están en USD."),
         tarjeta("Salud financiera", [html.Div(id="kpis_salud"),dcc.Graph(id="figura_salud")],"Deuda, caja generada e inversión.") ,
+        seccion("prevision","Previsión"),
+        tarjeta("Crecimiento futuro",[html.Div(id= "kpis_futuro")],"Previsión del año siguiente con los modelos de la sección Modelos.") ,
+        seccion("posicion","Posición frente a las demás"),
         tarjeta("Frente a su sector",[dcc.Graph(id="figura_sector")],"La empresa, la mediana de su sector y la mediana de todo el universo.") ,
+        tarjeta("Posición en cada criterio",[html.Div(id="tabla_criterios")],"Valor de la empresa y puesto que ocupa entre todas las empresas del universo."),
         tarjeta("Evolución de su puesto",[html.P(id = "texto_puesto"), dcc.Graph(id="figura_puesto")],"Puesto que habría tenido cada año con tu tesis. El 1 es el mejor."),
         tarjeta("Encaje con tu tesis",[dcc.Graph(id = "figura_encaje"),html.Div(id="tabla_tesis")], "Dónde puntúa mejor y cómo cambia su puesto según la tesis."),
+        tarjeta("Otras empresas del sector",[html.Div(id="tabla_pares")],"Ordenadas por score con tu tesis. Haz clic en una para abrir su ficha."),
+        seccion("simulador" , "Simulador") ,
         tarjeta(
             "Simulador de operación" ,
             [

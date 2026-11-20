@@ -9,7 +9,7 @@ from plotly.subplots import make_subplots
 import scoring
 from api import crear_api
 from datos import COLORES,NOMBRES_CORTOS,NOMBRES_CRITERIOS,YEAR_DATOS,metricas,predicciones,ratios
-from componentes import enlace_nav,estilo_ayuda,estilo_pagina,figura_vacia,fila_kpis,formato_millones,formato_porcentaje,formato_puntos,formato_veces,kpi
+from componentes import enlace_nav,tabla_html,estilo_ayuda ,estilo_pagina,figura_vacia,fila_kpis,formato_millones,formato_porcentaje,formato_puntos,formato_veces,kpi
 from funciones import fila_de_empresa,simular_operacion,ticker_de_url,vista_de_url
 from vistas import vista_comparar,vista_csv,vista_empresa,vista_modelos,vista_ranking,vista_test
 from ratios import calcular_ratios
@@ -224,6 +224,9 @@ def actualizar_ranking(datos , top):
     Output("figura_sector", "figure"),
     Output("texto_puesto", "children"),
     Output("figura_puesto", "figure"),
+    Output("tabla_financiera","children") ,
+    Output("tabla_criterios","children") ,
+    Output("tabla_pares","children"),
     Input("url","pathname"),
     Input("tesis_actual" ,"data") ,
 )
@@ -231,7 +234,7 @@ def ficha_empresa(pathname,datos):
     ticker =ticker_de_url(pathname)
     if ticker is None or datos is None:
         vacio=figura_vacia("")
-        return "" ,vacio, "",[],vacio,[],[],vacio,vacio ,"",vacio,"",vacio
+        return "",vacio,"",[] ,vacio,[],[], vacio,vacio,"",vacio,"",vacio,"","",""
     df=ratios[ratios["ticker"]==ticker]
     #print(df)
     ultima=fila_de_empresa(df)
@@ -253,12 +256,23 @@ def ficha_empresa(pathname,datos):
             enlaces.append(dcc.Link("‹ Anterior: "+tickers_ranking[posicion-1],href= "/empresa/"+tickers_ranking[posicion-1],style={"marginLeft": "25px"}))
         if posicion<len(tickers_ranking)-1:
             enlaces.append(dcc.Link("Siguiente: "+tickers_ranking[posicion+1]+" ›",href="/empresa/"+tickers_ranking[posicion+1],style={"marginLeft": "25px"}))
+    indice=[]
+    for nombre,destino in [["Resumen","#resumen"],["Finanzas","#finanzas"],["Previsión","#prevision"] , ["Posición","#posicion"],["Simulador","#simulador"]]:
+        indice.append(html.A(nombre,href=destino,style={"marginRight": "20px"}))
+    kpis_cabecera =fila_kpis([
+        kpi("EBITDA "+str(ultima["year"]),formato_millones(ultima["ebitda"]),"USD"),
+        kpi("Flujo de caja libre",formato_millones(ultima["flujo_caja_libre"]),"USD"),
+        kpi("Caja",formato_millones(ultima["caja"]),"USD"),
+        kpi("Deuda neta",formato_millones(ultima["deuda_neta"]),"USD"),
+    ])
     cabecera=html.Div(children=[
         html.Div(children=enlaces, style = {"marginBottom": "10px"}),
         html.Div(style={"display": "flex","justifyContent": "space-between" ,"alignItems": "center"},children=[
             html.Div([html.H1(df["nombre"].iloc[0],style={"margin": "0"}), html.P(ticker+" · "+sector,style=estilo_ayuda)]),
             html.Div(style={"textAlign": "right"},children=[html.P("Score con tu tesis", style=estilo_ayuda) ,html.H1(score,style ={"margin": "0"}),html.P("Puesto "+puesto,style=estilo_ayuda)]),
         ]),
+        kpis_cabecera,
+        html.P(indice, style={"margin": "15px 0 0 0"}) ,
     ])
     radar=go.Figure()
     if len(fila_ranking) > 0:
@@ -394,7 +408,59 @@ def ficha_empresa(pathname,datos):
         else:
             texto_puesto= "Se mantiene en el puesto "+str(puestos[0])+" entre "+str(years_puesto[0])+" y "+str(years_puesto[-1])+"."
     evolucion.update_layout(height=320)
-    return cabecera, radar ,lista,kpis_pasado , fig,kpis_futuro,kpis_salud,salud,encaje,html.Table(filas,style ={"width": "100%"}),comparacion,texto_puesto, evolucion
+    ultimos=df[df["year"]<=YEAR_DATOS].tail(6)
+    titulos_fin= [""]
+    for year in ultimos["year"]:
+        titulos_fin.append(str(year))
+    indicadores= [["Ingresos", "ingresos","dinero"],["Crecimiento","crecimiento_ingresos","porcentaje"],["EBITDA","ebitda","dinero"], ["Margen EBITDA", "margen_ebitda", "porcentaje"],["Flujo de caja libre", "flujo_caja_libre", "dinero"], ["Conversión de caja", "conversion_caja","porcentaje"], ["Deuda neta", "deuda_neta","dinero"], ["Deuda neta / EBITDA", "deuda_neta_ebitda", "veces"], ["Capex / ventas", "capex_ventas","porcentaje"]]
+    filas_fin=[]
+    for nombre,columna , tipo in indicadores:
+        fila_fin=[nombre]
+        for valor in ultimos[columna]:
+            if tipo== "dinero":
+                fila_fin.append(formato_millones(valor))
+            elif tipo=="porcentaje":
+                fila_fin.append(formato_porcentaje(valor))
+            else:
+                fila_fin.append(formato_veces(valor))
+        filas_fin.append(fila_fin)
+    filas_criterios= []
+    for criterio in NOMBRES_CRITERIOS:
+        serie=universo[criterio]
+        valor =ultima[criterio]
+        if criterio=="ingresos":
+            valor_texto=formato_millones(valor)
+            mediana_sector=formato_millones(del_sector[criterio].median())
+            mediana_universo=formato_millones(serie.median())
+        elif criterio== "deuda_neta_ebitda":
+            valor_texto =formato_veces(valor)
+            mediana_sector = formato_veces(del_sector[criterio].median())
+            mediana_universo=formato_veces(serie.median())
+        else:
+            valor_texto=formato_porcentaje(valor)
+            mediana_sector = formato_porcentaje(del_sector[criterio].median())
+            mediana_universo=formato_porcentaje(serie.median())
+        puesto_criterio="-"
+        if not pd.isna(valor):
+            if scoring.CRITERIOS[criterio]=="menor":
+                mejores_que=(serie<valor).sum()
+            else:
+                mejores_que=(serie>valor).sum()
+            puesto_criterio=str(mejores_que+1)+" de "+str(serie.notna().sum())
+        filas_criterios.append([NOMBRES_CRITERIOS[criterio], valor_texto,mediana_sector,mediana_universo,puesto_criterio])
+    pares = ranking[ranking["sector"]==sector]
+    filas_pares=[]
+    for i in range(len(pares)):
+        par=pares.iloc[i]
+        if par["ticker"] ==ticker:
+            enlace_par=html.B(par["ticker"]+" (esta empresa)")
+        else:
+            enlace_par =dcc.Link(par["ticker"], href="/empresa/"+par["ticker"])
+        filas_pares.append([str(par["ranking"]),enlace_par,str(par["score"]),formato_porcentaje(par["crecimiento_ingresos"]),formato_porcentaje(par["margen_ebitda"]),formato_veces(par["deuda_neta_ebitda"])])
+    tabla_financiera=tabla_html(titulos_fin, filas_fin)
+    tabla_criterios=tabla_html(["Criterio","Valor" , "Mediana del sector", "Mediana del universo","Puesto"],filas_criterios)
+    tabla_pares=tabla_html(["#","Empresa" , "Score","Crecimiento", "Margen EBITDA", "Deuda neta / EBITDA"],filas_pares)
+    return cabecera, radar,lista,kpis_pasado,fig,kpis_futuro, kpis_salud,salud,encaje , html.Table(filas,style ={"width": "100%"}),comparacion,texto_puesto, evolucion, tabla_financiera,tabla_criterios ,tabla_pares
 
 
 @app.callback(

@@ -69,6 +69,23 @@ def tarjeta(titulo,hijos ,subtitulo=""):
     return html.Div(style= estilo_tarjeta,children=contenido+hijos)
 
 
+def seccion(id ,titulo):
+    return html.H2(titulo,id= id,style={"margin": "30px 0 0 0"})
+
+
+def tabla_html(titulos,filas):
+    cabecera=[]
+    for titulo in titulos:
+        cabecera.append(html.Th(titulo))
+    cuerpo =[]
+    for fila in filas:
+        celdas=[]
+        for celda in fila:
+            celdas.append(html.Td(celda))
+        cuerpo.append(html.Tr(celdas))
+    return html.Table([html.Thead(html.Tr(cabecera)),html.Tbody(cuerpo)],style ={"width": "100%"})
+
+
 def crear_pregunta(clave):
     return html.Div(
         style=estilo_tarjeta,
