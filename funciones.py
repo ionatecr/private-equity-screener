@@ -3,10 +3,11 @@ import plotly.graph_objects as go
 from dash import html
 from plotly.subplots import make_subplots
 from sklearn.cluster import KMeans
+from sklearn.ensemble import IsolationForest
 from sklearn.preprocessing import StandardScaler
 
 from datos import NOMBRES_CRITERIOS,OBJETIVOS_MODELOS,TIPO_INTERES,YEAR_DATOS, detalle_modelos, metricas,ratios
-from componentes import fila_kpis,formato_porcentaje,formato_puntos, kpi,tabla_html
+from componentes import fila_kpis,formato_porcentaje,formato_puntos, formato_veces, kpi,tabla_html
 
 def fila_de_empresa(df):
     if YEAR_DATOS in list(df["year"]):
@@ -163,3 +164,47 @@ def describir_grupo(centro):
     if len(rasgos)==0:
         return "Perfil cercano a la media"
     return ", ".join(rasgos)
+
+
+def buscar_atipicas(cuantas):
+    universo=ratios[ratios["year"]== YEAR_DATOS].copy()
+    columnas=list(NOMBRES_CRITERIOS)
+    datos=universo[columnas].copy()
+    for columna in columnas:
+        datos[columna] =datos[columna].fillna(datos[columna].median())
+    escalados= StandardScaler().fit_transform(datos)
+    modelo=IsolationForest(n_estimators=200,random_state=123)
+    modelo.fit(escalados)
+    universo["rareza"]=-modelo.score_samples(escalados)
+    escalados=pd.DataFrame(escalados,columns= columnas,index=universo.index)
+    motivos=[]
+    for fila in universo.index:
+        criterio=escalados.loc[fila].abs().idxmax()
+        if escalados.loc[fila,criterio]>0:
+            motivos.append(NOMBRES_CRITERIOS[criterio]+" muy por encima de lo normal")
+        else:
+            motivos.append(NOMBRES_CRITERIOS[criterio]+" muy por debajo de lo normal")
+    universo["motivo"]=motivos
+    return universo.sort_values("rareza",ascending=False).head(cuantas)
+
+
+def lista_alertas(df):
+    ultima=fila_de_empresa(df)
+    df=df[df["year"]<=YEAR_DATOS]
+    alertas=[]
+    if ultima["deuda_neta_ebitda"]>3:
+        alertas.append("Deuda neta / EBITDA de "+formato_veces(ultima["deuda_neta_ebitda"])+", por encima de 3x")
+    if ultima["conversion_caja"]<0.3:
+        alertas.append("Convierte en caja menos del 30 % del EBITDA ("+formato_porcentaje(ultima["conversion_caja"])+")")
+    if ultima["capex_ventas"]>0.15:
+        alertas.append("Capex sobre ventas alto ("+formato_porcentaje(ultima["capex_ventas"])+")")
+    if ultima["crecimiento_ingresos"]<0:
+        alertas.append("Los ingresos han caído un "+formato_porcentaje(-ultima["crecimiento_ingresos"]))
+    if len(df)>=2:
+        antes=df["margen_ebitda"].iloc[-2]
+        if ultima["margen_ebitda"]<antes-0.02:
+            alertas.append("El margen EBITDA ha bajado de "+formato_porcentaje(antes)+" a "+formato_porcentaje(ultima["margen_ebitda"]))
+    if ultima["ebitda"]<0:
+        alertas.append("EBITDA negativo")
+    return alertas
+

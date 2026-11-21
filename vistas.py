@@ -76,6 +76,7 @@ vista_empresa=html.Div(
                 html.Div(style ={"flex": "1"},children=[tarjeta("Comprobaciones",[html.Div(id="lista_checks")],"Resumen de fortalezas y riesgos con tu tesis.")]),
             ],
         ),
+        tarjeta("Alertas",[html.Div(id="lista_alertas")],"Avisos automáticos con los datos del último año completo. No dependen de tu tesis."),
         seccion("finanzas","Finanzas"),
         tarjeta("Rendimiento pasado",[html.Div(id="kpis_pasado"), dcc.Graph(id= "figura_historico")],"Ingresos y margen EBITDA de los últimos años."),
         tarjeta("Datos financieros",[html.Div(id="tabla_financiera")],"Cifras de los últimos años. Los importes están en USD."),
@@ -178,6 +179,7 @@ vista_grupos=html.Div(
             ],
         ),
         tarjeta("Resumen de los grupos" , [html.Div(id="tabla_grupos")], "Los valores son la mediana de las empresas de cada grupo.") ,
+        tarjeta("Empresas atípicas",[html.Div(id= "tabla_atipicas")],"Las 8 empresas más raras del universo según Isolation Forest. Mira también cuál de sus rasgos se aleja más de lo normal."),
     ],
 )
 

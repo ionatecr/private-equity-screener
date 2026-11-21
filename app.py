@@ -10,7 +10,7 @@ import scoring
 from api import crear_api
 from datos import COLORES,NOMBRES_CORTOS,NOMBRES_CRITERIOS,YEAR_DATOS,metricas,predicciones,ratios
 from componentes import enlace_nav,tabla_html,estilo_ayuda ,estilo_pagina,figura_vacia,fila_kpis,formato_millones,formato_porcentaje,formato_puntos,formato_veces,kpi
-from funciones import agrupar_empresas,describir_grupo,fila_de_empresa,resumen_backtest, simular_operacion ,ticker_de_url, vista_de_url
+from funciones import agrupar_empresas,buscar_atipicas,describir_grupo,fila_de_empresa,lista_alertas,resumen_backtest, simular_operacion ,ticker_de_url, vista_de_url
 from vistas import vista_comparar,vista_csv,vista_empresa, vista_grupos,vista_modelos, vista_ranking,vista_test
 from ratios import calcular_ratios
 
@@ -502,6 +502,27 @@ def ficha_empresa(pathname,datos):
 
 
 @app.callback(
+    Output("lista_alertas","children"),
+    Input("url","pathname"),
+)
+def alertas_ficha(pathname):
+    ticker=ticker_de_url(pathname)
+    if ticker is None:
+        return ""
+    df=ratios[ratios["ticker"]==ticker]
+    alertas=lista_alertas(df)
+    atipicas=buscar_atipicas(8)
+    if ticker in list(atipicas["ticker"]):
+        alertas.append("Isolation Forest la considera una de las 8 empresas más atípicas del universo")
+    if len(alertas)==0:
+        return html.P("✔ Sin alertas con los datos de "+str(YEAR_DATOS),style={"color": "#15925f","margin": "6px 0"})
+    lista=[]
+    for alerta in alertas:
+        lista.append(html.P("⚠ "+alerta,style={"color": "#b45309","margin": "6px 0"}))
+    return lista
+
+
+@app.callback(
     Output("sim_crecimiento", "value"),
     Output("sim_margen","value"),
     Output("sim_conversion", "value") ,
@@ -734,6 +755,19 @@ def mostrar_grupos(k):
     perfil.update_layout(height =420)
     tabla=tabla_html(["Grupo","Empresas","Perfil","Crecimiento", "Margen EBITDA","Deuda neta / EBITDA", "Las más grandes"] ,filas)
     return texto,mapa,perfil,tabla
+
+
+@app.callback(
+    Output("tabla_atipicas","children"),
+    Input("url","pathname"),
+)
+def mostrar_atipicas(pathname):
+    atipicas=buscar_atipicas(8)
+    filas=[]
+    for i in range(len(atipicas)):
+        fila=atipicas.iloc[i]
+        filas.append([str(i+1),dcc.Link(fila["ticker"],href="/empresa/"+fila["ticker"]),fila["sector"],fila["motivo"],str(round(fila["rareza"],2)),str(len(lista_alertas(ratios[ratios["ticker"]==fila["ticker"]])))])
+    return tabla_html(["#","Empresa","Sector","Rasgo más raro","Rareza","Alertas"],filas)
 
 
 @app.callback(
