@@ -2,8 +2,8 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
-from sklearn.ensemble import RandomForestRegressor
-from sklearn.linear_model import ElasticNet
+from sklearn.ensemble import GradientBoostingRegressor, RandomForestRegressor
+from sklearn.linear_model import ElasticNet,Ridge
 from sklearn.metrics import mean_absolute_error, mean_squared_error,r2_score
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
@@ -53,7 +53,12 @@ def crear_modelos():
         ("escalado",StandardScaler()),
         ("modelo", ElasticNet(alpha=0.01,random_state=123)),
     ])
+    modelos["Ridge"]=Pipeline([
+        ("escalado",StandardScaler()),
+        ("modelo",Ridge(alpha=1.0)),
+    ])
     modelos["RandomForest"]=RandomForestRegressor(n_estimators = 200,max_depth=5,random_state=123)
+    modelos["GradientBoosting"]=GradientBoostingRegressor(n_estimators=100 ,learning_rate=0.05,max_depth=2 ,random_state=123)
     return modelos
 
 

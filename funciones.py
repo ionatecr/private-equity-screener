@@ -1,9 +1,12 @@
+import pandas as pd
 import plotly.graph_objects as go
 from dash import html
 from plotly.subplots import make_subplots
+from sklearn.cluster import KMeans
+from sklearn.preprocessing import StandardScaler
 
-from datos import OBJETIVOS_MODELOS,TIPO_INTERES,YEAR_DATOS,detalle_modelos,metricas,ratios
-from componentes import fila_kpis,kpi
+from datos import NOMBRES_CRITERIOS,OBJETIVOS_MODELOS,TIPO_INTERES,YEAR_DATOS, detalle_modelos, metricas,ratios
+from componentes import fila_kpis,formato_porcentaje,formato_puntos, kpi,tabla_html
 
 def fila_de_empresa(df):
     if YEAR_DATOS in list(df["year"]):
@@ -27,7 +30,7 @@ def vista_de_url(pathname):
         return "test"
     if pathname.startswith("/empresa/"):
         return "empresa"
-    for vista in ["ranking","modelos","comparar", "csv"]:
+    for vista in ["ranking","modelos","comparar","grupos","csv"]:
         if pathname=="/"+vista:
             return vista
     return "test"
@@ -108,3 +111,55 @@ def simular_operacion(ebitda0,ingresos0,crecimiento, margen,conversion,entrada, 
         deudas.append(deuda)
     equity_salida= ebitda * salida-deuda+caja_acumulada
     return equity, equity_salida,ebitdas,deudas
+
+
+def resumen_backtest(resultado):
+    gana=0
+    for i in range(len(resultado)):
+        if resultado["crecimiento_top"].iloc[i]>resultado["crecimiento_universo"].iloc[i]:
+            gana=gana+1
+    dif_crecimiento = (resultado["crecimiento_top"]-resultado["crecimiento_universo"]).mean()
+    dif_margen= (resultado["margen_top"]-resultado["margen_universo"]).mean()
+    return gana,len(resultado) , dif_crecimiento , dif_margen
+
+
+def tabla_fallos(objetivo):
+    mejor=mejor_modelo(objetivo)
+    df=detalle_modelos[(detalle_modelos["objetivo"] == objetivo) & (detalle_modelos["modelo"]==mejor)].copy()
+    df["error"]= (df["real"]-df["prediccion"]).abs()
+    df =df.sort_values("error",ascending = False).head(5)
+    filas= []
+    for i in range(len(df)):
+        fila=df.iloc[i]
+        filas.append([fila["ticker"],str(fila["year_objetivo"]),formato_porcentaje(fila["real"]),formato_porcentaje(fila["prediccion"]) , formato_puntos(fila["error"])])
+    return tabla_html(["Empresa" , "Año","Dato real","Predicción","Error"] ,filas)
+
+
+def agrupar_empresas(k):
+    universo=ratios[ratios["year"]== YEAR_DATOS].copy()
+    columnas=list(NOMBRES_CRITERIOS)
+    datos=universo[columnas].copy()
+    for columna in columnas:
+        datos[columna] =datos[columna].fillna(datos[columna].median())
+        datos[columna] =datos[columna].clip(datos[columna].quantile(0.05) , datos[columna].quantile(0.95))
+    escalados= StandardScaler().fit_transform(datos)
+    modelo=KMeans(n_clusters=k,n_init=10,random_state=123)
+    universo["grupo"]=modelo.fit_predict(escalados)+1
+    centros=pd.DataFrame(modelo.cluster_centers_,columns= columnas)
+    centros.index= range(1,k+1)
+    return universo , centros
+
+
+def describir_grupo(centro):
+    rasgos =[]
+    for criterio in NOMBRES_CRITERIOS:
+        adjetivos=["alto" ,"bajo"]
+        if criterio=="conversion_caja":
+            adjetivos=["alta" ,"baja"]
+        if centro[criterio]>0.6:
+            rasgos.append(NOMBRES_CRITERIOS[criterio]+" "+adjetivos[0])
+        elif centro[criterio]<-0.6:
+            rasgos.append(NOMBRES_CRITERIOS[criterio]+" "+adjetivos[1])
+    if len(rasgos)==0:
+        return "Perfil cercano a la media"
+    return ", ".join(rasgos)

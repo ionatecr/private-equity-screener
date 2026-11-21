@@ -1,9 +1,9 @@
 from dash import dcc, html
 
 import scoring
-from datos import TIPO_INTERES,options_sectores,options_tesis,options_top
+from datos import NOMBRES_CRITERIOS,TIPO_INTERES,options_sectores,options_tesis,options_top
 from componentes import crear_pregunta,seccion, estilo_ayuda, estilo_boton,estilo_boton_grande,slider_simulador,tarjeta
-from funciones import bloque_modelo,figura_real_prediccion
+from funciones import bloque_modelo, figura_real_prediccion,tabla_fallos
 
 vista_test=html.Div(
     id="vista_test",
@@ -21,7 +21,10 @@ vista_test=html.Div(
             style={"display": "flex" ,"gap": "20px","marginTop": "10px"},
             children=[
                 html.Div(style={"flex": "2"},children= [crear_pregunta(clave) for clave in scoring.PREGUNTAS]),
-                html.Div(style={"flex": "1"} , children=[tarjeta("Pesos resultantes" ,[html.Div(id="resumen_pesos")], "Así se reparte la importancia entre los criterios.")]),
+                html.Div(style={"flex": "1"} , children = [
+                    tarjeta("Pesos resultantes", [html.Div(id="resumen_pesos")],"Así se reparte la importancia entre los criterios."),
+                    tarjeta("Ajuste fino de los pesos",[slider_simulador(NOMBRES_CRITERIOS[criterio],"peso_"+criterio , 0, 10,1,3) for criterio in NOMBRES_CRITERIOS],"Si quieres, cambia la importancia de cada criterio de 0 a 10. Al responder otra vez el test se restablecen."),
+                ]),
             ],
         ),
         dcc.Link("Ver mi ranking →",href="/ranking",style=estilo_boton_grande),
@@ -43,7 +46,13 @@ vista_ranking=html.Div(
         ]),
         html.Div(id="kpis_ranking"),
         tarjeta("Empresas ordenadas de mayor a menor score",[html.Div(id = "tabla_ranking")],"Haz clic en una empresa para abrir su ficha."),
-        tarjeta("Por qué puntúan las mejores",[dcc.Graph(id="figura_aportes")], "Cuánto suma cada criterio al score de las 10 primeras con tu tesis."),
+        html.Div(
+            style={"display": "flex","gap": "15px"},
+            children=[
+                html.Div(style={"flex": "1","minWidth": "0"} , children= [tarjeta("Por qué puntúan las mejores",[dcc.Graph(id = "figura_aportes")],"Cuánto suma cada criterio al score de las 10 primeras con tu tesis.")]),
+                html.Div(style={"flex": "1","minWidth": "0"},children = [tarjeta("Perfil de las 5 primeras",[dcc.Graph(id= "figura_radar_ranking")],"Percentil de cada criterio: 100 es la mejor del universo.")]),
+            ],
+        ),
         html.Div(
             style={"display": "flex","gap": "15px"},
             children=[
@@ -109,7 +118,7 @@ vista_modelos =html.Div(
     style={"display": "none"},
     children=[
         html.H1("¿Cuánto podemos fiarnos de los modelos?"),
-        html.P("Tres pasos para comprobarlo: cómo se prueba, si aciertan las predicciones y si habría funcionado tu tesis.",style= estilo_ayuda),
+        html.P("Cuatro pasos para comprobarlo: cómo se prueba, si aciertan las predicciones, si habría funcionado tu tesis y si el resultado es sólido.",style=estilo_ayuda),
         tarjeta("Paso 1 · Cómo se prueba",[
             html.P("Los modelos se entrenan con los años anteriores y se prueban en los últimos tres, que no han visto. Después se compara lo que predijeron con lo que pasó de verdad."),
             html.P("El rival a batir es el modelo sencillo: suponer que el año que viene será igual que este."),
@@ -120,9 +129,21 @@ vista_modelos =html.Div(
             html.H4("Predicción frente a realidad",style={"margin": "20px 0 5px 0"}),
             html.P("Cada punto es una empresa y un año. Cuanto más cerca de la línea, más acierta.",style=estilo_ayuda),
             dcc.Graph(figure =figura_real_prediccion()),
+            html.Details([html.Summary("Ver los 5 mayores fallos de cada predicción"),html.P("Para entrenar, los datos extremos se recortan: el margen entre -100 % y 100 % y el crecimiento entre -50 % y 100 %. Por eso un dato real puede aparecer como 100 %.",style=estilo_ayuda),html.H4("Margen EBITDA") , tabla_fallos("margen_ebitda"),html.H4("Crecimiento de ingresos"),tabla_fallos("crecimiento_ingresos")]),
             html.Details([html.Summary("Ver métricas técnicas (MAE, RMSE y R²)"),html.Div(id="tabla_metricas")]),
         ]),
         tarjeta("Paso 3 · ¿Habría funcionado tu tesis?",[html.Div(id="texto_backtest"),html.Div(id="kpis_backtest"),dcc.Graph(id="figura_backtest")],"Cada año se eligen las 10 mejores empresas con tu tesis y se mira qué pasó al año siguiente, frente a la mediana de todas."),
+        tarjeta("Paso 4 · ¿Es un resultado sólido?",[
+            html.H4("Tu tesis frente a otras",style={"margin": "15px 0 5px 0"}),
+            html.P(id="texto_tesis_vs"),
+            dcc.Graph(id = "figura_tesis_vs"),
+            html.Div(id="tabla_tesis_vs"),
+            html.H4("¿Cambia si eliges más o menos empresas?",style={"margin": "25px 0 5px 0"}),
+            html.P(id="texto_top_vs"),
+            html.Div(id="tabla_top_vs"),
+            html.H4("Qué habrías elegido cada año",style={"margin": "25px 0 5px 0"}),
+            html.Div(id= "tabla_elegidas"),
+        ] ,"Se repite el backtest cambiando la tesis o el número de empresas elegidas. Es un historial corto, así que sirve para comparar, no para asegurar resultados futuros."),
     ],
 )
 
@@ -138,6 +159,25 @@ vista_comparar= html.Div(
         ]),
         html.Div(id= "texto_comparar", style={"marginTop": "15px"}),
         dcc.Graph(id="figura_comparar"),
+    ],
+)
+
+vista_grupos=html.Div(
+    id="vista_grupos",
+    style={"display": "none"},
+    children=[
+        html.H1("Grupos de empresas"),
+        html.P("El algoritmo K-means agrupa las empresas que se parecen en crecimiento, margen, caja, deuda, capex y tamaño. No usa tu tesis: sirve para ver qué tipos de empresa hay en el universo.",style=estilo_ayuda),
+        tarjeta("Número de grupos", [dcc.Slider(min= 2,max= 6,step =1,value = 4,marks={2: "2",3: "3", 4: "4" ,5: "5",6: "6"} , id="slider_grupos")]),
+        html.Div(id= "texto_grupos") ,
+        html.Div(
+            style={"display": "flex","gap": "15px"},
+            children=[
+                html.Div(style= {"flex": "1","minWidth": "0"}, children= [tarjeta("Mapa de los grupos", [dcc.Graph(id= "figura_grupos")],"Crecimiento frente a margen EBITDA. Cada color es un grupo.")]),
+                html.Div(style= {"flex": "1","minWidth": "0"} , children=[tarjeta("Perfil de cada grupo",[dcc.Graph(id="figura_perfil_grupos")], "Azul: por encima de la media del universo. Rojo: por debajo.")]),
+            ],
+        ),
+        tarjeta("Resumen de los grupos" , [html.Div(id="tabla_grupos")], "Los valores son la mediana de las empresas de cada grupo.") ,
     ],
 )
 

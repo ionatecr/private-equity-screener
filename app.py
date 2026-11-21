@@ -10,8 +10,8 @@ import scoring
 from api import crear_api
 from datos import COLORES,NOMBRES_CORTOS,NOMBRES_CRITERIOS,YEAR_DATOS,metricas,predicciones,ratios
 from componentes import enlace_nav,tabla_html,estilo_ayuda ,estilo_pagina,figura_vacia,fila_kpis,formato_millones,formato_porcentaje,formato_puntos,formato_veces,kpi
-from funciones import fila_de_empresa,simular_operacion,ticker_de_url,vista_de_url
-from vistas import vista_comparar,vista_csv,vista_empresa,vista_modelos,vista_ranking,vista_test
+from funciones import agrupar_empresas,describir_grupo,fila_de_empresa,resumen_backtest, simular_operacion ,ticker_de_url, vista_de_url
+from vistas import vista_comparar,vista_csv,vista_empresa, vista_grupos,vista_modelos, vista_ranking,vista_test
 from ratios import calcular_ratios
 
 app=Dash(__name__)
@@ -32,19 +32,20 @@ app.layout=html.Div(
                 enlace_nav("ranking","/ranking","☰","Ranking de empresas"),
                 enlace_nav("modelos","/modelos", "∿", "Modelos y backtest"),
                 enlace_nav("comparar","/comparar","⇄","Comparar tesis"),
+                enlace_nav("grupos" , "/grupos","◎","Grupos de empresas"),
                 enlace_nav("csv","/csv","⇪","Tus empresas"),
             ],
         ),
         html.Div(
             style = estilo_pagina,
-            children= [vista_test, vista_ranking,vista_empresa,vista_modelos,vista_comparar,vista_csv],
+            children =[vista_test,vista_ranking,vista_empresa,vista_modelos ,vista_comparar, vista_grupos, vista_csv],
         ),
     ],
 )
 
 
-VISTAS= ["test","ranking" , "empresa","modelos","comparar","csv"]
-ENLACES=["test", "ranking","modelos", "comparar","csv"]
+VISTAS=["test","ranking","empresa","modelos","comparar","grupos","csv"]
+ENLACES = ["test","ranking", "modelos", "comparar","grupos","csv"]
 
 
 @app.callback(
@@ -94,6 +95,24 @@ def elegir_tesis(n_value, n_growth,n_neutra):
 
 
 @app.callback(
+    [Output("peso_"+criterio,"value") for criterio in NOMBRES_CRITERIOS],
+    Input("slider_crecimiento","value"),
+    Input("slider_caja","value"),
+    Input("slider_deuda","value"),
+    Input("slider_capex","value") ,
+    Input("slider_tamano","value"),
+    Input("slider_horizonte", "value"),
+)
+def ajustar_sliders_peso(crecimiento , caja, deuda,capex,tamano,horizonte):
+    respuestas={"crecimiento": crecimiento, "caja": caja,"deuda": deuda , "capex": capex,"tamano": tamano,"horizonte": horizonte}
+    importancias= scoring.test_a_importancias(respuestas)
+    valores=[]
+    for criterio in NOMBRES_CRITERIOS:
+        valores.append(min(importancias[criterio],10))
+    return valores
+
+
+@app.callback(
     Output("tesis_actual","data"),
     Output("resumen_pesos","children"),
     Input("slider_crecimiento","value"),
@@ -104,10 +123,15 @@ def elegir_tesis(n_value, n_growth,n_neutra):
     Input("slider_horizonte", "value"),
     Input("filtro_sector" ,"value"),
     Input("filtro_deuda","value"),
+    [Input("peso_"+criterio,"value") for criterio in NOMBRES_CRITERIOS],
 )
-def guardar_tesis(crecimiento, caja,deuda,capex,tamano,horizonte, sectores_elegidos ,excluir):
+def guardar_tesis(crecimiento,caja,deuda,capex, tamano,horizonte,sectores_elegidos,excluir ,*valores_peso):
     respuestas={"crecimiento": crecimiento, "caja": caja,"deuda": deuda , "capex": capex,"tamano": tamano,"horizonte": horizonte}
-    pesos=scoring.test_a_pesos(respuestas)
+    importancias={}
+    criterios=list(NOMBRES_CRITERIOS)
+    for i in range(len(criterios)):
+        importancias[criterios[i]]=valores_peso[i]
+    pesos=scoring.normalizar(importancias)
     umbrales = scoring.test_a_umbrales(respuestas)
     datos ={
         "respuestas": respuestas,
@@ -134,13 +158,14 @@ def guardar_tesis(crecimiento, caja,deuda,capex,tamano,horizonte, sectores_elegi
     Output("figura_aportes","figure"),
     Output("figura_mapa","figure"),
     Output("figura_sectores","figure"),
+    Output("figura_radar_ranking","figure"),
     Input("tesis_actual" ,"data") ,
     Input("filtro_top","value"),
 )
 def actualizar_ranking(datos , top):
     if datos is None:
         vacio=figura_vacia("")
-        return "",[],"", vacio,vacio,vacio
+        return "" , [],"" , vacio, vacio,vacio,vacio
     universo=ratios
     if datos["sectores"] is not None and len(datos["sectores"]) > 0:
         universo= ratios[ratios["sector"].isin(datos["sectores"])]
@@ -150,7 +175,7 @@ def actualizar_ranking(datos , top):
         ranking["ranking"]=range(1,len(ranking)+1)
     if len(ranking)==0:
         vacio=figura_vacia("")
-        return "Ninguna empresa cumple los filtros.", [], "",vacio,vacio, vacio
+        return "Ninguna empresa cumple los filtros.",[],"",vacio,vacio,vacio,vacio
     mejores= ranking.head(top)
     primera=ranking.iloc[0]
     cumplen=0
@@ -191,7 +216,7 @@ def actualizar_ranking(datos , top):
     aportes = go.Figure()
     for criterio in NOMBRES_CRITERIOS:
         aportes.add_trace(go.Bar(y=primeras["ticker"], x=primeras["aporte_"+criterio],name=NOMBRES_CRITERIOS[criterio],orientation="h",marker_color=COLORES[criterio]))
-    aportes.update_layout(barmode="stack",height=440,legend=dict(orientation="h",y=1.12))
+    aportes.update_layout(barmode="stack",height=440,legend= dict(orientation="h",yanchor="bottom",y=1.02),margin=dict(t=110))
     aportes.update_yaxes(autorange="reversed")
     aportes.update_xaxes(title ="Puntos de score")
     mapa=go.Figure()
@@ -207,7 +232,20 @@ def actualizar_ranking(datos , top):
     sectores_fig.add_trace(go.Bar(y=etiquetas, x=por_sector["mean"].round(1),orientation="h",marker_color="#2f5bd3"))
     sectores_fig.update_xaxes(title="Score medio")
     sectores_fig.update_layout(height=420)
-    return texto,tarjetas ,html.Table(filas,style ={"width": "100%"}),aportes,mapa,sectores_fig
+    radar_ranking=go.Figure()
+    nombres_radar=[]
+    for criterio in NOMBRES_CRITERIOS:
+        nombres_radar.append(NOMBRES_CORTOS[criterio])
+    nombres_radar.append(nombres_radar[0])
+    for i in range(len(primeras.head(5))):
+        fila=primeras.iloc[i]
+        valores_radar=[]
+        for criterio in NOMBRES_CRITERIOS:
+            valores_radar.append(fila["percentil_"+criterio])
+        valores_radar.append(valores_radar[0])
+        radar_ranking.add_trace(go.Scatterpolar(r=valores_radar ,theta=nombres_radar,name= fila["ticker"]))
+    radar_ranking.update_layout(polar=dict(radialaxis=dict(range=[0,100],showticklabels=False)),height=440,margin=dict(l = 60, r=60,t=30,b=30))
+    return texto,tarjetas, html.Table(filas, style ={"width": "100%"}),aportes,mapa, sectores_fig,radar_ranking
 
 
 @app.callback(
@@ -603,6 +641,99 @@ def hacer_backtest(datos):
     fig.add_trace(go.Bar(x=resultado["year"],y=resultado["margen_universo"] * 100,name="Mediana de todas",marker_color="#aaaaaa",showlegend =False),row=1,col= 2)
     fig.update_layout(barmode= "group", height=420)
     return texto, tarjetas,fig
+
+
+@app.callback(
+    Output("texto_tesis_vs", "children"),
+    Output("figura_tesis_vs","figure"),
+    Output("tabla_tesis_vs","children"),
+    Output("texto_top_vs","children"),
+    Output("tabla_top_vs", "children"),
+    Output("tabla_elegidas","children"),
+    Input("tesis_actual" ,"data") ,
+)
+def backtest_extra(datos):
+    if datos is None:
+        return "",figura_vacia("") ,"","", "", ""
+    tesis_comparadas=[["Mi tesis",datos["pesos"],datos["umbrales"]]]
+    for nombre in ["Value","Growth"]:
+        tesis_comparadas.append([nombre,scoring.test_a_pesos(scoring.TESIS[nombre]), scoring.test_a_umbrales(scoring.TESIS[nombre])])
+    nombres=[]
+    crecimientos=[]
+    margenes=[]
+    filas_tesis=[]
+    for nombre, pesos,umbrales in tesis_comparadas:
+        resultado=scoring.backtest(ratios,pesos,umbrales).dropna()
+        if len(resultado)==0:
+            continue
+        gana,total, dif_crecimiento, dif_margen=resumen_backtest(resultado)
+        nombres.append(nombre)
+        crecimientos.append(dif_crecimiento * 100)
+        margenes.append(dif_margen * 100)
+        filas_tesis.append([nombre,str(gana)+" de "+str(total),formato_puntos(dif_crecimiento),formato_puntos(dif_margen)])
+    if len(nombres)==0:
+        return "",figura_vacia("No hay años suficientes para el backtest"), "","","" ,""
+    mejor=0
+    for i in range(len(nombres)):
+        if crecimientos[i]>crecimientos[mejor]:
+            mejor=i
+    texto_tesis="La tesis con mayor crecimiento extra medio sobre la mediana fue "+nombres[mejor]+", con "+str(round(crecimientos[mejor], 1))+" puntos."
+    fig=go.Figure()
+    fig.add_trace(go.Bar(x = nombres, y= crecimientos,name= "Crecimiento extra (puntos)",marker_color="#1f77b4"))
+    fig.add_trace(go.Bar(x=nombres,y=margenes, name = "Margen extra (puntos)", marker_color="#12a37b"))
+    fig.update_layout(barmode="group",height=320, legend=dict(orientation="h"))
+    tabla_tesis=tabla_html(["Tesis","Años en que el top creció más que la mediana","Crecimiento extra medio" , "Margen extra medio"],filas_tesis)
+    filas_top=[]
+    mejoran=0
+    for top in [5,10,20]:
+        resultado=scoring.backtest(ratios,datos["pesos"],datos["umbrales"],top).dropna()
+        if len(resultado)==0:
+            continue
+        gana,total,dif_crecimiento, dif_margen = resumen_backtest(resultado)
+        if dif_crecimiento>0:
+            mejoran=mejoran+1
+        filas_top.append(["Top "+str(top),str(gana)+" de "+str(total), formato_puntos(dif_crecimiento),formato_puntos(dif_margen)])
+    texto_top="Con tu tesis, el crecimiento del top supera a la mediana en "+str(mejoran)+" de "+str(len(filas_top))+" tamaños probados."
+    tabla_top = tabla_html(["Empresas elegidas", "Años en que creció más que la mediana", "Crecimiento extra medio" ,"Margen extra medio"] ,filas_top)
+    resultado =scoring.backtest(ratios, datos["pesos"],datos["umbrales"]).dropna()
+    filas_elegidas= []
+    for i in range(len(resultado)):
+        fila=resultado.iloc[i]
+        year=int(fila["year"])
+        ranking_year =scoring.puntuar(ratios,datos["pesos"],datos["umbrales"],year)
+        primeras=", ".join(list(ranking_year["ticker"].head(3)))
+        filas_elegidas.append([str(year+1),primeras , formato_porcentaje(fila["crecimiento_top"]),formato_porcentaje(fila["crecimiento_universo"]), formato_porcentaje(fila["margen_top"]),formato_porcentaje(fila["margen_universo"])])
+    filas_elegidas.reverse()
+    tabla_elegidas=tabla_html(["Año medido", "3 primeras elegidas el año anterior", "Crecimiento del top", "Crecimiento mediana","Margen del top", "Margen mediana"],filas_elegidas)
+    return texto_tesis, fig,tabla_tesis,texto_top, tabla_top,tabla_elegidas
+
+
+@app.callback(
+    Output("texto_grupos","children"),
+    Output("figura_grupos", "figure"),
+    Output("figura_perfil_grupos" ,"figure"),
+    Output("tabla_grupos","children"),
+    Input("slider_grupos","value"),
+)
+def mostrar_grupos(k):
+    universo, centros = agrupar_empresas(k)
+    texto=html.P("Con "+str(k)+" grupos, el más numeroso tiene "+str(universo["grupo"].value_counts().max())+" empresas y el más pequeño "+str(universo["grupo"].value_counts().min())+".")
+    mapa=go.Figure()
+    filas=[]
+    for grupo in range(1,k+1):
+        miembros=universo[universo["grupo"] == grupo]
+        mapa.add_trace(go.Scatter(x = miembros["crecimiento_ingresos"] * 100,y=miembros["margen_ebitda"] * 100,text = miembros["ticker"],mode="markers", name="Grupo "+str(grupo),marker=dict(size=11)))
+        grandes=miembros.sort_values("ingresos",ascending=False)["ticker"].head(5)
+        filas.append(["Grupo "+str(grupo), str(len(miembros)),describir_grupo(centros.loc[grupo]),formato_porcentaje(miembros["crecimiento_ingresos"].median()),formato_porcentaje(miembros["margen_ebitda"].median()),formato_veces(miembros["deuda_neta_ebitda"].median()), ", ".join(list(grandes))])
+    mapa.update_xaxes(title = "Crecimiento de ingresos (%)")
+    mapa.update_yaxes(title="Margen EBITDA (%)")
+    mapa.update_layout(height=420)
+    perfil=go.Figure()
+    perfil.add_trace(go.Heatmap(z= centros.values,x=list(NOMBRES_CRITERIOS.values()),y=["Grupo "+str(g) for g in centros.index],colorscale= "RdBu",zmid=0,colorbar=dict(title="Desviaciones")))
+    perfil.update_yaxes(autorange="reversed")
+    perfil.update_layout(height =420)
+    tabla=tabla_html(["Grupo","Empresas","Perfil","Crecimiento", "Margen EBITDA","Deuda neta / EBITDA", "Las más grandes"] ,filas)
+    return texto,mapa,perfil,tabla
 
 
 @app.callback(
