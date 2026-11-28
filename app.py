@@ -9,7 +9,7 @@ from plotly.subplots import make_subplots
 import scoring
 from api import crear_api
 from datos import COLORES,NOMBRES_CORTOS,NOMBRES_CRITERIOS,YEAR_DATOS,metricas,predicciones,ratios
-from componentes import enlace_nav,tabla_html,estilo_ayuda ,estilo_pagina,figura_vacia,fila_kpis,formato_millones,formato_porcentaje,formato_puntos,formato_veces,kpi
+from componentes import enlace_nav,tabla_html,estilo_ayuda ,estilo_pagina,figura_vacia,fila_kpis,formato_millones,formato_porcentaje,formato_puntos,formato_veces,kpi,logo
 from funciones import agrupar_empresas,buscar_atipicas,describir_grupo,fila_de_empresa,lista_alertas,resumen_backtest, simular_operacion ,ticker_de_url, vista_de_url
 from vistas import vista_comparar,vista_csv,vista_empresa, vista_grupos,vista_modelos, vista_ranking,vista_test
 from ratios import calcular_ratios
@@ -202,7 +202,7 @@ def actualizar_ranking(datos , top):
             deuda_texto ="Excede"
         cuerpo.append(html.Tr([
             html.Td(str(fila["ranking"])),
-            html.Td([dcc.Link(fila["ticker"], href= "/empresa/"+fila["ticker"] , style={"fontWeight": "bold"}),html.Div(fila["nombre"], style =estilo_ayuda)]),
+            html.Td(html.Div(style={"display": "flex","alignItems": "center"},children=[logo(fila["ticker"]),html.Div([dcc.Link(fila["ticker"], href= "/empresa/"+fila["ticker"] , style={"fontWeight": "bold"}),html.Div(fila["nombre"], style =estilo_ayuda)])])),
             html.Td(fila["sector"]),
             html.Td(html.B(str(fila["score"]))),
             html.Td(formato_porcentaje(fila["crecimiento_ingresos"])) ,
@@ -306,7 +306,7 @@ def ficha_empresa(pathname,datos):
     cabecera=html.Div(children=[
         html.Div(children=enlaces, style = {"marginBottom": "10px"}),
         html.Div(style={"display": "flex","justifyContent": "space-between" ,"alignItems": "center"},children=[
-            html.Div([html.H1(df["nombre"].iloc[0],style={"margin": "0"}), html.P(ticker+" · "+sector,style=estilo_ayuda)]),
+            html.Div(style={"display": "flex","alignItems": "center"},children=[logo(ticker,56),html.Div([html.H1(df["nombre"].iloc[0],style={"margin": "0"}), html.P(ticker+" · "+sector,style=estilo_ayuda)])]),
             html.Div(style={"textAlign": "right"},children=[html.P("Score con tu tesis", style=estilo_ayuda) ,html.H1(score,style ={"margin": "0"}),html.P("Puesto "+puesto,style=estilo_ayuda)]),
         ]),
         kpis_cabecera,
@@ -493,7 +493,7 @@ def ficha_empresa(pathname,datos):
         if par["ticker"] ==ticker:
             enlace_par=html.B(par["ticker"]+" (esta empresa)")
         else:
-            enlace_par =dcc.Link(par["ticker"], href="/empresa/"+par["ticker"])
+            enlace_par =html.Span([logo(par["ticker"],20),dcc.Link(par["ticker"], href="/empresa/"+par["ticker"])])
         filas_pares.append([str(par["ranking"]),enlace_par,str(par["score"]),formato_porcentaje(par["crecimiento_ingresos"]),formato_porcentaje(par["margen_ebitda"]),formato_veces(par["deuda_neta_ebitda"])])
     tabla_financiera=tabla_html(titulos_fin, filas_fin)
     tabla_criterios=tabla_html(["Criterio","Valor" , "Mediana del sector", "Mediana del universo","Puesto"],filas_criterios)
@@ -766,7 +766,7 @@ def mostrar_atipicas(pathname):
     filas=[]
     for i in range(len(atipicas)):
         fila=atipicas.iloc[i]
-        filas.append([str(i+1),dcc.Link(fila["ticker"],href="/empresa/"+fila["ticker"]),fila["sector"],fila["motivo"],str(round(fila["rareza"],2)),str(len(lista_alertas(ratios[ratios["ticker"]==fila["ticker"]])))])
+        filas.append([str(i+1),html.Span([logo(fila["ticker"],20),dcc.Link(fila["ticker"],href="/empresa/"+fila["ticker"])]),fila["sector"],fila["motivo"],str(round(fila["rareza"],2)),str(len(lista_alertas(ratios[ratios["ticker"]==fila["ticker"]])))])
     return tabla_html(["#","Empresa","Sector","Rasgo más raro","Rareza","Alertas"],filas)
 
 

@@ -6,3 +6,4 @@ plotly
 scikit-learn
 Flask
 Flask-RESTful
+pytest

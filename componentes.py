@@ -103,6 +103,13 @@ def slider_simulador(titulo,id , minimo, maximo,paso,valor):
     ])
 
 
+def logo(ticker,tamano=28):
+    if ticker not in scoring.DOMINIOS:
+        return html.Span()
+    direccion="https://www.google.com/s2/favicons?domain="+scoring.DOMINIOS[ticker]+"&sz=64"
+    return html.Img(src=direccion,alt="",style={"width": str(tamano)+"px","height": str(tamano)+"px","marginRight": "10px","verticalAlign": "middle","borderRadius": "4px"})
+
+
 def enlace_nav(vista,ruta,icono, texto):
     return dcc.Link(
         id= "nav_"+vista,

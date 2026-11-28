@@ -1,3 +1,5 @@
+import os
+
 import pandas as pd
 import plotly.graph_objects as go
 from dash import html
@@ -8,6 +10,8 @@ from sklearn.preprocessing import StandardScaler
 
 from datos import NOMBRES_CRITERIOS,OBJETIVOS_MODELOS,TIPO_INTERES,YEAR_DATOS, detalle_modelos, metricas,ratios
 from componentes import fila_kpis,formato_porcentaje,formato_puntos, formato_veces, kpi,tabla_html
+
+os.environ["LOKY_MAX_CPU_COUNT"]=str(os.cpu_count()-1)
 
 def fila_de_empresa(df):
     if YEAR_DATOS in list(df["year"]):
@@ -194,7 +198,7 @@ def lista_alertas(df):
     alertas=[]
     if ultima["deuda_neta_ebitda"]>3:
         alertas.append("Deuda neta / EBITDA de "+formato_veces(ultima["deuda_neta_ebitda"])+", por encima de 3x")
-    if ultima["conversion_caja"]<0.3:
+    if ultima["ebitda"]>0 and ultima["conversion_caja"]<0.3:
         alertas.append("Convierte en caja menos del 30 % del EBITDA ("+formato_porcentaje(ultima["conversion_caja"])+")")
     if ultima["capex_ventas"]>0.15:
         alertas.append("Capex sobre ventas alto ("+formato_porcentaje(ultima["capex_ventas"])+")")

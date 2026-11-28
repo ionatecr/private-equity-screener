@@ -37,6 +37,21 @@ SECTORES={
     "CMG": "Consumo discrecional",
 }
 
+DOMINIOS={
+    "AAPL": "apple.com","MSFT": "microsoft.com","GOOGL": "google.com", "AMZN": "amazon.com",
+    "META": "meta.com","NVDA": "nvidia.com","ADBE": "adobe.com" ,"CRM": "salesforce.com",
+    "ORCL": "oracle.com","CSCO": "cisco.com",
+    "KO": "coca-cola.com","PEP": "pepsico.com","PG": "pg.com", "CL": "colgatepalmolive.com",
+    "KMB": "kimberly-clark.com","MDLZ": "mondelezinternational.com","HSY": "thehersheycompany.com","GIS": "generalmills.com",
+    "KHC": "kraftheinzcompany.com","CPB": "campbellsoup.com",
+    "JNJ": "jnj.com","PFE": "pfizer.com" ,"MRK": "merck.com","ABT": "abbott.com","TMO": "thermofisher.com",
+    "MMM": "3m.com", "HON": "honeywell.com","CAT": "caterpillar.com","DE": "deere.com","GE": "ge.com",
+    "HD": "homedepot.com","LOW": "lowes.com","WMT": "walmart.com",
+    "TGT": "target.com","COST": "costco.com","NKE": "nike.com",
+    "MCD": "mcdonalds.com","SBUX": "starbucks.com","YUM": "yum.com",
+    "CMG": "chipotle.com",
+}
+
 TESIS={
     "Value": {"crecimiento": 1,"caja": 5,"deuda": 2, "capex": 1,"tamano": 3,"horizonte": 3},
     "Growth": {"crecimiento": 5,"caja": 2,"deuda": 3,"capex": 4, "tamano": 3,"horizonte": 5},
