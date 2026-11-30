@@ -4,12 +4,7 @@ from dash import dcc, html
 
 from src.scoring import scoring
 
-estilo_tarjeta={"backgroundColor": "white","padding": "15px","margin": "10px 0", "border": "1px solid #dddddd","borderRadius": "5px"}
-estilo_kpi= {"flex": "1","backgroundColor": "white","padding": "10px 15px","border": "1px solid #dddddd", "borderRadius": "5px"}
-estilo_boton={"padding": "8px 18px","marginRight": "8px","border": "1px solid #cccccc","borderRadius": "5px","backgroundColor": "white","cursor": "pointer"}
-estilo_boton_grande={"display": "inline-block","padding": "12px 28px" ,"backgroundColor": "#2f5bd3","color": "white", "borderRadius": "5px","textDecoration": "none","fontWeight": "bold", "marginTop": "10px"}
-estilo_pagina ={"marginLeft": "64px", "padding": "20px 30px"}
-estilo_ayuda={"color": "#6b7280","fontSize": "13px","margin": "2px 0 10px 0"}
+from src.app.tema import estilo_ayuda,estilo_boton, estilo_boton_grande,estilo_kpi,estilo_pagina,estilo_tarjeta
 
 
 def formato_porcentaje(valor):
@@ -51,7 +46,7 @@ def figura_vacia(mensaje):
 
 
 def kpi(titulo ,valor,nota= ""):
-    return html.Div(style= estilo_kpi,children=[
+    return html.Div(className="kpi",style= estilo_kpi,children=[
         html.P(titulo, style = {"color": "#6b7280","fontSize": "13px","margin": "0"}),
         html.H2(valor,style ={"margin": "4px 0"}),
         html.P(nota, style={"color": "#6b7280","fontSize": "12px","margin": "0"}),
@@ -66,7 +61,7 @@ def tarjeta(titulo,hijos ,subtitulo=""):
     contenido=[html.H3(titulo,style={"margin": "0 0 5px 0"})]
     if subtitulo != "":
         contenido.append(html.P(subtitulo,style=estilo_ayuda))
-    return html.Div(style= estilo_tarjeta,children=contenido+hijos)
+    return html.Div(className="tarjeta",style= estilo_tarjeta,children=contenido+hijos)
 
 
 def seccion(id ,titulo):

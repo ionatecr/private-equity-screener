@@ -11,6 +11,7 @@ from src.api.api import crear_api
 from src.app.datos import COLORES , NOMBRES_CORTOS,NOMBRES_CRITERIOS,YEAR_DATOS, metricas, ratios
 from src.app.componentes import enlace_nav,tabla_html,estilo_ayuda,estilo_pagina ,figura_vacia,fila_kpis,formato_millones,formato_porcentaje,formato_puntos,formato_veces,kpi,logo
 from src.app.funciones import agrupar_empresas,buscar_atipicas,describir_grupo,fila_de_empresa, lista_alertas ,resumen_backtest, simular_operacion,ticker_de_url,vista_de_url
+from src.app.tema import estilo_raiz
 from src.app.vistas import vista_comparar, vista_csv,vista_empresa, vista_grupos,vista_modelos,vista_ranking, vista_test
 from src.features.ratios import calcular_ratios
 
@@ -47,7 +48,7 @@ def prediccion_api(ticker):
     return pd.DataFrame([respuesta.get_json()])
 
 app.layout=html.Div(
-    style={"fontFamily": "Arial","backgroundColor": "#f2f2f2","minHeight": "100vh"},
+    style=estilo_raiz,
     children=[
         dcc.Location(id= "url", refresh = False),
         dcc.Store(id="tesis_actual"),
@@ -241,7 +242,7 @@ def actualizar_ranking(datos , top):
     aportes.update_yaxes(autorange="reversed")
     aportes.update_xaxes(title ="Puntos de score")
     mapa=go.Figure()
-    mapa.add_trace(go.Scatter(x=ranking["crecimiento_ingresos"] * 100,y= ranking["margen_ebitda"] * 100 ,text=ranking["ticker"],mode="markers",marker=dict(size=ranking["score"]/4+4, color=ranking["score"],colorscale="Blues",showscale=False,line=dict(width=1,color= "#555555"))))
+    mapa.add_trace(go.Scatter(x=ranking["crecimiento_ingresos"] * 100,y= ranking["margen_ebitda"] * 100 ,text=ranking["ticker"],mode="markers",marker=dict(size=ranking["score"]/4+4, color=ranking["score"],colorscale=[[0,"#dbe4ff"],[1,"#1e3a8a"]],showscale=False,line=dict(width=1,color= "white"))))
     mapa.update_xaxes(title = "Crecimiento de ingresos (%)")
     mapa.update_yaxes(title="Margen EBITDA (%)")
     mapa.update_layout(height=420)
@@ -343,7 +344,7 @@ def ficha_empresa(pathname,datos):
         valores.append(valores[0])
         nombres.append(nombres[0])
         radar.add_trace(go.Scatterpolar(r=valores,theta= nombres,fill="toself", name =ticker))
-        radar.add_trace(go.Scatterpolar(r =[50] * 7, theta = nombres, name="Mediana",line=dict(color="#999999", dash="dot")))
+        radar.add_trace(go.Scatterpolar(r =[50] * 7, theta = nombres, name="Mediana",line=dict(color="#94a3b8", dash="dot")))
     radar.update_layout(polar =dict(radialaxis=dict(range=[0, 100],showticklabels=False)) , height=380,margin=dict(l=60 ,r= 60,t=30,b=30))
     prediccion=prediccion_api(ticker)
     comprobaciones =[]
@@ -443,7 +444,7 @@ def ficha_empresa(pathname,datos):
         valores_universo.append(universo[criterio].median() * 100)
     comparacion.add_trace(go.Bar(x=nombres_sector,y=valores_empresa,name=ticker,marker_color="#2f5bd3"))
     comparacion.add_trace(go.Bar(x= nombres_sector,y=valores_sector,name="Mediana de su sector", marker_color="#38bdf8"))
-    comparacion.add_trace(go.Bar(x=nombres_sector,y=valores_universo, name="Mediana del universo",marker_color="#aaaaaa"))
+    comparacion.add_trace(go.Bar(x=nombres_sector,y=valores_universo, name="Mediana del universo",marker_color="#cbd5e1"))
     comparacion.update_yaxes(title="%")
     comparacion.update_layout(barmode="group", height=360,legend=dict(orientation="h"))
     years_puesto=[]
@@ -677,10 +678,10 @@ def hacer_backtest(datos):
         kpi("Margen extra medio",formato_puntos(diferencia_margen),"sobre la mediana"),
     ])
     fig=make_subplots(rows=1,cols=2,subplot_titles= ["Crecimiento al año siguiente (%)","Margen EBITDA al año siguiente (%)"])
-    fig.add_trace(go.Bar(x=resultado["year"],y=resultado["crecimiento_top"] * 100,name="Top 10 de tu tesis", marker_color="#1f77b4"),row =1 ,col =1)
-    fig.add_trace(go.Bar(x = resultado["year"],y= resultado["crecimiento_universo"] * 100,name="Mediana de todas", marker_color="#aaaaaa"),row=1,col = 1)
-    fig.add_trace(go.Bar(x=resultado["year"],y=resultado["margen_top"] * 100,name="Top 10 de tu tesis",marker_color ="#1f77b4",showlegend=False),row=1 ,col=2)
-    fig.add_trace(go.Bar(x=resultado["year"],y=resultado["margen_universo"] * 100,name="Mediana de todas",marker_color="#aaaaaa",showlegend =False),row=1,col= 2)
+    fig.add_trace(go.Bar(x=resultado["year"],y=resultado["crecimiento_top"] * 100,name="Top 10 de tu tesis", marker_color="#2f5bd3"),row =1 ,col =1)
+    fig.add_trace(go.Bar(x = resultado["year"],y= resultado["crecimiento_universo"] * 100,name="Mediana de todas", marker_color="#cbd5e1"),row=1,col = 1)
+    fig.add_trace(go.Bar(x=resultado["year"],y=resultado["margen_top"] * 100,name="Top 10 de tu tesis",marker_color ="#2f5bd3",showlegend=False),row=1 ,col=2)
+    fig.add_trace(go.Bar(x=resultado["year"],y=resultado["margen_universo"] * 100,name="Mediana de todas",marker_color="#cbd5e1",showlegend =False),row=1,col= 2)
     fig.update_layout(barmode= "group", height=420)
     return texto, tarjetas,fig
 
@@ -721,7 +722,7 @@ def backtest_extra(datos):
             mejor=i
     texto_tesis="La tesis con mayor crecimiento extra medio sobre la mediana fue "+nombres[mejor]+", con "+str(round(crecimientos[mejor], 1))+" puntos."
     fig=go.Figure()
-    fig.add_trace(go.Bar(x = nombres, y= crecimientos,name= "Crecimiento extra (puntos)",marker_color="#1f77b4"))
+    fig.add_trace(go.Bar(x = nombres, y= crecimientos,name= "Crecimiento extra (puntos)",marker_color="#2f5bd3"))
     fig.add_trace(go.Bar(x=nombres,y=margenes, name = "Margen extra (puntos)", marker_color="#12a37b"))
     fig.update_layout(barmode="group",height=320, legend=dict(orientation="h"))
     tabla_tesis=tabla_html(["Tesis","Años en que el top creció más que la mediana","Crecimiento extra medio" , "Margen extra medio"],filas_tesis)
@@ -771,7 +772,7 @@ def mostrar_grupos(k):
     mapa.update_yaxes(title="Margen EBITDA (%)")
     mapa.update_layout(height=420)
     perfil=go.Figure()
-    perfil.add_trace(go.Heatmap(z= centros.values,x=list(NOMBRES_CRITERIOS.values()),y=["Grupo "+str(g) for g in centros.index],colorscale= "RdBu",zmid=0,colorbar=dict(title="Desviaciones")))
+    perfil.add_trace(go.Heatmap(z= centros.values,x=list(NOMBRES_CRITERIOS.values()),y=["Grupo "+str(g) for g in centros.index],colorscale=[[0,"#ef4444"],[0.5,"#f8fafc"],[1,"#2f5bd3"]],zmid=0,colorbar=dict(title="Desviaciones")))
     perfil.update_yaxes(autorange="reversed")
     perfil.update_layout(height =420)
     tabla=tabla_html(["Grupo","Empresas","Perfil","Crecimiento", "Margen EBITDA","Deuda neta / EBITDA", "Las más grandes"] ,filas)
