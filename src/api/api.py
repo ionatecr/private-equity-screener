@@ -4,14 +4,18 @@ import pandas as pd
 from flask import Flask
 from flask_restful import Api,Resource, abort , reqparse
 
-import scoring
+from src.scoring import scoring
 
-CARPETA_DATOS = Path(__file__).resolve().parent/"Datos"
+CARPETA_DATOS=Path(__file__).resolve().parents[2]/"data"
 
 ratios= scoring.poner_sector(pd.read_csv(CARPETA_DATOS/"ratios.csv"))
 predicciones=pd.read_csv(CARPETA_DATOS/"predicciones.csv")
 
 COLUMNAS_RANKING=["ranking","ticker","nombre" , "sector","year" , "score","cumple_deuda", "crecimiento_ingresos", "margen_ebitda","conversion_caja","deuda_neta_ebitda","capex_ventas", "ingresos"]
+for criterio in scoring.CRITERIOS:
+    COLUMNAS_RANKING.append("aporte_"+criterio)
+for criterio in scoring.CRITERIOS:
+    COLUMNAS_RANKING.append("percentil_"+criterio)
 
 argumentos =reqparse.RequestParser()
 argumentos.add_argument("crecimiento", type=int,default=3,location= "args")
@@ -21,10 +25,14 @@ argumentos.add_argument("capex",type = int,default =3, location="args")
 argumentos.add_argument("tamano",type=int ,default =3, location="args")
 argumentos.add_argument("horizonte",type=int,default=3, location="args")
 argumentos.add_argument("top", type=int,default=10,location="args")
+argumentos.add_argument("sectores",type=str,default="", location="args")
+argumentos.add_argument("excluir",type =int,default=0 , location="args")
+for criterio in scoring.CRITERIOS:
+    argumentos.add_argument("peso_"+criterio,type = float,default=-1,location= "args")
 
 
 def tabla_a_lista(df):
-    df=df.round(4)
+    df = df.round(6)
     df= df.astype(object).where(df.notna(),None)
     return df.to_dict(orient="records")
 
@@ -46,9 +54,24 @@ class Ranking(Resource):
     def get(self):
         args=argumentos.parse_args()
         respuestas=leer_respuestas(args)
-        ranking=scoring.ranking_respuestas(ratios , respuestas)
+        importancias=scoring.test_a_importancias(respuestas)
+        for criterio in scoring.CRITERIOS:
+            if args["peso_"+criterio] >=0:
+                importancias[criterio]=args["peso_"+criterio]
+        pesos=scoring.normalizar(importancias)
+        umbrales=scoring.test_a_umbrales(respuestas)
+        year= scoring.ultimo_year_completo(ratios)
+        universo=ratios
+        if args["sectores"]!="":
+            universo= ratios[ratios["sector"].isin(args["sectores"].split(","))]
+        if len(universo)==0:
+            return {"respuestas": respuestas,"pesos": pesos,"year": int(year),"ranking": []}
+        ranking=scoring.puntuar(universo, pesos,umbrales,year)
+        if args["excluir"]==1:
+            ranking= ranking[ranking["cumple_deuda"]].copy()
+            ranking["ranking"]=range(1,len(ranking)+1)
         ranking=ranking[COLUMNAS_RANKING].head(args["top"])
-        return {"respuestas": respuestas, "pesos": scoring.test_a_pesos(respuestas),"ranking": tabla_a_lista(ranking)}
+        return {"respuestas": respuestas, "pesos": pesos,"year": int(year),"ranking": tabla_a_lista(ranking)}
 
 
 class Tesis(Resource):

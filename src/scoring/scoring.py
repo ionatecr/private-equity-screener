@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pandas as pd
 
-CARPETA_DATOS=Path(__file__).resolve().parent/"Datos"
+CARPETA_DATOS=Path(__file__).resolve().parents[2]/"data"
 
 PREGUNTAS={
     "crecimiento": "¿Prefieres estabilidad (1) o crecimiento (5)?",
@@ -22,20 +22,27 @@ CRITERIOS={
     "ingresos": "mayor" ,
 }
 
-SECTORES={
-    "AAPL": "Tecnología","MSFT": "Tecnología" ,"GOOGL": "Tecnología", "AMZN": "Consumo discrecional",
-    "META": "Tecnología","NVDA": "Tecnología" ,"ADBE": "Tecnología","CRM": "Tecnología" ,
-    "ORCL": "Tecnología","CSCO": "Tecnología",
-    "KO": "Consumo básico","PEP": "Consumo básico","PG": "Consumo básico","CL": "Consumo básico",
-    "KMB": "Consumo básico","MDLZ": "Consumo básico","HSY": "Consumo básico","GIS": "Consumo básico",
-    "KHC": "Consumo básico","CPB": "Consumo básico",
-    "JNJ": "Salud" ,"PFE": "Salud" ,"MRK": "Salud","ABT": "Salud","TMO": "Salud",
-    "MMM": "Industria","HON": "Industria", "CAT": "Industria" , "DE": "Industria","GE": "Industria",
-    "HD": "Consumo discrecional","LOW": "Consumo discrecional","WMT": "Consumo básico",
-    "TGT": "Consumo discrecional", "COST": "Consumo básico", "NKE": "Consumo discrecional",
-    "MCD": "Consumo discrecional", "SBUX": "Consumo discrecional", "YUM": "Consumo discrecional",
-    "CMG": "Consumo discrecional",
-}
+SECTORES_SIC=[
+    [3570,3579 ,"Tecnología"],
+    [3660,3679,"Tecnología"] ,
+    [7370,7379 ,"Tecnología"],
+    [2830,2839,"Salud"],
+    [3820,3829,"Salud"],
+    [3840,3859,"Salud"],
+    [8000,8099, "Salud"] ,
+    [2000 ,2199,"Consumo básico"],
+    [2840,2849,"Consumo básico"],
+    [2670 , 2679,"Consumo básico"],
+    [5300,5499,"Consumo básico"],
+    [2300, 2399, "Consumo discrecional"],
+    [3020, 3029, "Consumo discrecional"],
+    [5200,5299,"Consumo discrecional"],
+    [5500,5999, "Consumo discrecional"],
+    [3200,3299,"Industria"],
+    [3400,3599,"Industria"],
+    [3600,3659,"Industria"],
+    [3700,3799 ,"Industria"],
+]
 
 DOMINIOS={
     "AAPL": "apple.com","MSFT": "microsoft.com","GOOGL": "google.com", "AMZN": "amazon.com",
@@ -58,12 +65,23 @@ TESIS={
 }
 
 
+def sector_de_sic(sic):
+    for desde, hasta, sector in SECTORES_SIC:
+        if desde<=sic<= hasta:
+            return sector
+    return "Otros"
+
+
 def poner_sector(df):
     df=df.copy()
+    tabla=pd.read_csv(CARPETA_DATOS/"sectores.csv")
+    sic_por_ticker={}
+    for i in range(len(tabla)):
+        sic_por_ticker[tabla["ticker"].iloc[i]]=tabla["sic"].iloc[i]
     sectores=[]
     for ticker in df["ticker"]:
-        if ticker in SECTORES:
-            sectores.append(SECTORES[ticker])
+        if ticker in sic_por_ticker:
+            sectores.append(sector_de_sic(sic_por_ticker[ticker]))
         else:
             sectores.append("Otros")
     df["sector"] =sectores

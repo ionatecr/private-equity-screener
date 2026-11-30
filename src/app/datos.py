@@ -2,9 +2,9 @@ from pathlib import Path
 
 import pandas as pd
 
-import scoring
+from src.scoring import scoring
 
-CARPETA_DATOS = Path(__file__).resolve().parent/"Datos"
+CARPETA_DATOS=Path(__file__).resolve().parents[2]/"data"
 
 ratios=scoring.poner_sector(pd.read_csv(CARPETA_DATOS/"ratios.csv"))
 predicciones=pd.read_csv(CARPETA_DATOS/"predicciones.csv")

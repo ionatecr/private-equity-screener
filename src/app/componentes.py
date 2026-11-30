@@ -2,7 +2,7 @@ import pandas as pd
 import plotly.graph_objects as go
 from dash import dcc, html
 
-import scoring
+from src.scoring import scoring
 
 estilo_tarjeta={"backgroundColor": "white","padding": "15px","margin": "10px 0", "border": "1px solid #dddddd","borderRadius": "5px"}
 estilo_kpi= {"flex": "1","backgroundColor": "white","padding": "10px 15px","border": "1px solid #dddddd", "borderRadius": "5px"}

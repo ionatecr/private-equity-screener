@@ -6,18 +6,45 @@ import plotly.graph_objects as go
 from dash import Dash, Input, Output, State, ctx, dcc, html
 from plotly.subplots import make_subplots
 
-import scoring
-from api import crear_api
-from datos import COLORES,NOMBRES_CORTOS,NOMBRES_CRITERIOS,YEAR_DATOS,metricas,predicciones,ratios
-from componentes import enlace_nav,tabla_html,estilo_ayuda ,estilo_pagina,figura_vacia,fila_kpis,formato_millones,formato_porcentaje,formato_puntos,formato_veces,kpi,logo
-from funciones import agrupar_empresas,buscar_atipicas,describir_grupo,fila_de_empresa,lista_alertas,resumen_backtest, simular_operacion ,ticker_de_url, vista_de_url
-from vistas import vista_comparar,vista_csv,vista_empresa, vista_grupos,vista_modelos, vista_ranking,vista_test
-from ratios import calcular_ratios
+from src.scoring import scoring
+from src.api.api import crear_api
+from src.app.datos import COLORES , NOMBRES_CORTOS,NOMBRES_CRITERIOS,YEAR_DATOS, metricas, ratios
+from src.app.componentes import enlace_nav,tabla_html,estilo_ayuda,estilo_pagina ,figura_vacia,fila_kpis,formato_millones,formato_porcentaje,formato_puntos,formato_veces,kpi,logo
+from src.app.funciones import agrupar_empresas,buscar_atipicas,describir_grupo,fila_de_empresa, lista_alertas ,resumen_backtest, simular_operacion,ticker_de_url,vista_de_url
+from src.app.vistas import vista_comparar, vista_csv,vista_empresa, vista_grupos,vista_modelos,vista_ranking, vista_test
+from src.features.ratios import calcular_ratios
 
 app=Dash(__name__)
 server=app.server
 
 crear_api(server)
+
+
+def pedir_api(ruta,parametros=None):
+    respuesta=server.test_client().get(ruta,query_string=parametros)
+    return respuesta
+
+
+def ranking_api(respuestas,pesos =None,sectores= None,excluir=False):
+    parametros={"top": 100}
+    for clave in respuestas:
+        parametros[clave]=respuestas[clave]
+    if pesos is not None:
+        for criterio in pesos:
+            parametros["peso_"+criterio]=pesos[criterio]
+    if sectores is not None and len(sectores)>0:
+        parametros["sectores"]=",".join(sectores)
+    if excluir:
+        parametros["excluir"]=1
+    datos=pedir_api("/api/ranking",parametros).get_json()
+    return pd.DataFrame(datos["ranking"])
+
+
+def prediccion_api(ticker):
+    respuesta=pedir_api("/api/prediccion/"+ticker)
+    if respuesta.status_code!=200:
+        return pd.DataFrame()
+    return pd.DataFrame([respuesta.get_json()])
 
 app.layout=html.Div(
     style={"fontFamily": "Arial","backgroundColor": "#f2f2f2","minHeight": "100vh"},
@@ -166,13 +193,7 @@ def actualizar_ranking(datos , top):
     if datos is None:
         vacio=figura_vacia("")
         return "" , [],"" , vacio, vacio,vacio,vacio
-    universo=ratios
-    if datos["sectores"] is not None and len(datos["sectores"]) > 0:
-        universo= ratios[ratios["sector"].isin(datos["sectores"])]
-    ranking=scoring.puntuar(universo, datos["pesos"], datos["umbrales"],YEAR_DATOS)
-    if datos["excluir"]:
-        ranking = ranking[ranking["cumple_deuda"]].copy()
-        ranking["ranking"]=range(1,len(ranking)+1)
+    ranking= ranking_api(datos["respuestas"], datos["pesos"],datos["sectores"], datos["excluir"])
     if len(ranking)==0:
         vacio=figura_vacia("")
         return "Ninguna empresa cumple los filtros.",[],"",vacio,vacio,vacio,vacio
@@ -279,7 +300,7 @@ def ficha_empresa(pathname,datos):
     universo=ratios[ratios["year"]==YEAR_DATOS]
     sector=df["sector"].iloc[0]
     del_sector=universo[universo["sector"]==sector]
-    ranking=scoring.puntuar(ratios,datos["pesos"],datos["umbrales"],YEAR_DATOS)
+    ranking=ranking_api(datos["respuestas"],datos["pesos"])
     fila_ranking=ranking[ranking["ticker"]==ticker]
     puesto="-"
     score="-"
@@ -324,7 +345,7 @@ def ficha_empresa(pathname,datos):
         radar.add_trace(go.Scatterpolar(r=valores,theta= nombres,fill="toself", name =ticker))
         radar.add_trace(go.Scatterpolar(r =[50] * 7, theta = nombres, name="Mediana",line=dict(color="#999999", dash="dot")))
     radar.update_layout(polar =dict(radialaxis=dict(range=[0, 100],showticklabels=False)) , height=380,margin=dict(l=60 ,r= 60,t=30,b=30))
-    prediccion= predicciones[predicciones["ticker"]== ticker]
+    prediccion=prediccion_api(ticker)
     comprobaciones =[]
     comprobaciones.append(["Crece más que la mediana del universo",ultima["crecimiento_ingresos"]>universo["crecimiento_ingresos"].median()])
     comprobaciones.append(["Margen EBITDA por encima de la mediana de su sector",ultima["margen_ebitda"]>del_sector["margen_ebitda"].median()])
@@ -506,7 +527,7 @@ def ficha_empresa(pathname,datos):
     Input("url","pathname"),
 )
 def alertas_ficha(pathname):
-    ticker=ticker_de_url(pathname)
+    ticker =ticker_de_url(pathname)
     if ticker is None:
         return ""
     df=ratios[ratios["ticker"]==ticker]
@@ -516,7 +537,7 @@ def alertas_ficha(pathname):
         alertas.append("Isolation Forest la considera una de las 8 empresas más atípicas del universo")
     if len(alertas)==0:
         return html.P("✔ Sin alertas con los datos de "+str(YEAR_DATOS),style={"color": "#15925f","margin": "6px 0"})
-    lista=[]
+    lista = []
     for alerta in alertas:
         lista.append(html.P("⚠ "+alerta,style={"color": "#b45309","margin": "6px 0"}))
     return lista
@@ -526,15 +547,15 @@ def alertas_ficha(pathname):
     Output("sim_crecimiento", "value"),
     Output("sim_margen","value"),
     Output("sim_conversion", "value") ,
-    Input("url", "pathname"),
+    Input("url","pathname"),
 )
 def iniciar_simulador(pathname):
-    ticker=ticker_de_url(pathname)
+    ticker =ticker_de_url(pathname)
     if ticker is None:
         return 10, 20,60
     df=ratios[ratios["ticker"]==ticker]
-    ultima =fila_de_empresa(df)
-    prediccion= predicciones[predicciones["ticker"]== ticker]
+    ultima=fila_de_empresa(df)
+    prediccion=prediccion_api(ticker)
     crecimiento=ultima["crecimiento_ingresos"]
     margen=ultima["margen_ebitda"]
     if len(prediccion) > 0:
@@ -567,11 +588,11 @@ def iniciar_simulador(pathname):
     Input("url","pathname"),
 )
 def simular(crecimiento,margen ,conversion, entrada ,apalancamiento, salida ,years,pathname):
-    ticker=ticker_de_url(pathname)
+    ticker =ticker_de_url(pathname)
     if ticker is None:
         return [],figura_vacia(""),""
     df=ratios[ratios["ticker"]==ticker]
-    ultima= fila_de_empresa(df)
+    ultima=fila_de_empresa(df)
     if pd.isna(ultima["ebitda"]) or ultima["ebitda"]<=0:
         return [], figura_vacia("Esta empresa tiene EBITDA no positivo y no se puede simular"),""
     if apalancamiento>=entrada:
@@ -710,7 +731,7 @@ def backtest_extra(datos):
         resultado=scoring.backtest(ratios,datos["pesos"],datos["umbrales"],top).dropna()
         if len(resultado)==0:
             continue
-        gana,total,dif_crecimiento, dif_margen = resumen_backtest(resultado)
+        gana,total, dif_crecimiento, dif_margen=resumen_backtest(resultado)
         if dif_crecimiento>0:
             mejoran=mejoran+1
         filas_top.append(["Top "+str(top),str(gana)+" de "+str(total), formato_puntos(dif_crecimiento),formato_puntos(dif_margen)])
@@ -788,8 +809,8 @@ def comparar_tesis(tesis_1,tesis_2, datos):
         respuestas_2=datos["respuestas"]
     else:
         respuestas_2=scoring.TESIS[tesis_2]
-    ranking_1= scoring.ranking_respuestas(ratios,respuestas_1)
-    ranking_2=scoring.ranking_respuestas(ratios,respuestas_2)
+    ranking_1= ranking_api(respuestas_1)
+    ranking_2=ranking_api(respuestas_2)
     juntos=ranking_1[["ticker", "ranking"]].merge(ranking_2[["ticker","ranking"]], on="ticker",suffixes=("_1","_2"))
     juntos["salto"]= juntos["ranking_1"]-juntos["ranking_2"]
     en_comun= 0

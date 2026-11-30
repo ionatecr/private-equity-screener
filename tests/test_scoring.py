@@ -1,6 +1,6 @@
 import pandas as pd
 
-import scoring
+from src.scoring import scoring
 
 RESPUESTAS={"crecimiento": 5,"caja": 3,"deuda": 2,"capex": 3,"tamano": 4,"horizonte": 5}
 
@@ -42,3 +42,15 @@ def test_puntuar_ordena_y_acota():
     assert ranking["score"].max()<=100
     assert ranking["score"].min()>=0
     assert list(ranking["score"])==sorted(ranking["score"],reverse=True)
+
+
+def test_sector_de_sic():
+    assert scoring.sector_de_sic(7372)=="Tecnología"
+    assert scoring.sector_de_sic(2834)=="Salud"
+    assert scoring.sector_de_sic(5812)== "Consumo discrecional"
+    assert scoring.sector_de_sic(1)=="Otros"
+
+
+def test_todas_las_empresas_tienen_sector():
+    ratios=scoring.poner_sector(pd.read_csv(scoring.CARPETA_DATOS/"ratios.csv"))
+    assert "Otros" not in list(ratios["sector"])

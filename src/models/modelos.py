@@ -8,7 +8,7 @@ from sklearn.metrics import mean_absolute_error, mean_squared_error,r2_score
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 
-CARPETA_DATOS=Path(__file__).resolve().parent/"Datos"
+CARPETA_DATOS=Path(__file__).resolve().parents[2]/"data"
 
 VARIABLES=[
     "margen_ebitda","crecimiento_ingresos" ,"capex_ventas","conversion_caja" ,

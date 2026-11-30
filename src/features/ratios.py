@@ -3,7 +3,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-CARPETA_DATOS=Path(__file__).resolve().parent/"Datos"
+CARPETA_DATOS=Path(__file__).resolve().parents[2]/"data"
 
 COLUMNAS=[
     "ingresos","ebit","beneficio_antes_impuestos", "intereses" , "amortizacion",

@@ -1,9 +1,9 @@
 from dash import dcc, html
 
-import scoring
-from datos import NOMBRES_CRITERIOS,TIPO_INTERES,options_sectores,options_tesis,options_top
-from componentes import crear_pregunta,seccion, estilo_ayuda, estilo_boton,estilo_boton_grande,slider_simulador,tarjeta
-from funciones import bloque_modelo, figura_real_prediccion,tabla_fallos
+from src.scoring import scoring
+from src.app.datos import NOMBRES_CRITERIOS,TIPO_INTERES,options_sectores,options_tesis,options_top
+from src.app.componentes import crear_pregunta, seccion, estilo_ayuda,estilo_boton,estilo_boton_grande,slider_simulador, tarjeta
+from src.app.funciones import bloque_modelo,figura_real_prediccion,tabla_fallos
 
 vista_test=html.Div(
     id="vista_test",
@@ -150,7 +150,7 @@ vista_modelos =html.Div(
 
 vista_comparar= html.Div(
     id="vista_comparar",
-    style= {"display": "none"} ,
+    style={"display": "none"},
     children=[
         html.H1("Comparar tesis"),
         html.P("Mira cómo cambia el orden de las empresas con otra tesis.",style=estilo_ayuda),

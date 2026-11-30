@@ -4,8 +4,8 @@ from pathlib import Path
 import pandas as pd
 import requests
 
-CARPETA_DATOS=Path(__file__).resolve().parent/"Datos"
-CABECERA={"User-Agent": "Private Equity Screener privateequityscreener@gmail.com"}
+CARPETA_DATOS= Path(__file__).resolve().parents[2]/"data"
+CABECERA={"User-Agent": "Private Equity Screener tu_correo@ejemplo.com"}
 
 TICKERS=[
     "AAPL", "MSFT","GOOGL","AMZN","META","NVDA", "ADBE","CRM" , "ORCL","CSCO",
@@ -93,21 +93,37 @@ def descargar_empresa(ticker,cik , nombre):
     return filas
 
 
+def descargar_sector(ticker ,cik):
+    url="https://data.sec.gov/submissions/CIK"+cik+".json"
+    respuesta=requests.get(url, headers=CABECERA)
+    if respuesta.status_code!=200:
+        print("No se ha podido descargar el sector de",ticker)
+        return None
+    datos=respuesta.json()
+    return {"ticker": ticker,"sic": int(datos["sic"]),"descripcion_sic": datos["sicDescription"]}
+
+
 def descargar_todo():
     ciks=leer_ciks()
     filas=[]
+    sectores = []
     for ticker in TICKERS:
         if ticker not in ciks:
             print("Ticker no encontrado",ticker)
             continue
         cik ,nombre = ciks[ticker]
         filas=filas+descargar_empresa(ticker, cik, nombre)
+        time.sleep(0.2)
+        sector=descargar_sector(ticker , cik)
+        if sector is not None:
+            sectores.append(sector)
         print("Descargado",ticker)
         time.sleep(0.2)
     df=pd.DataFrame(filas)
     df=df[df["year"]>=df["year"].max()-10]
     CARPETA_DATOS.mkdir(exist_ok = True)
     df.to_csv(CARPETA_DATOS/"financieros.csv",index= False)
+    pd.DataFrame(sectores).to_csv(CARPETA_DATOS/"sectores.csv",index=False)
     return df
 
 

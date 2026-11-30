@@ -8,8 +8,8 @@ from sklearn.cluster import KMeans
 from sklearn.ensemble import IsolationForest
 from sklearn.preprocessing import StandardScaler
 
-from datos import NOMBRES_CRITERIOS,OBJETIVOS_MODELOS,TIPO_INTERES,YEAR_DATOS, detalle_modelos, metricas,ratios
-from componentes import fila_kpis,formato_porcentaje,formato_puntos, formato_veces, kpi,tabla_html
+from src.app.datos import NOMBRES_CRITERIOS,OBJETIVOS_MODELOS,TIPO_INTERES,YEAR_DATOS, detalle_modelos, metricas,ratios
+from src.app.componentes import fila_kpis,formato_porcentaje, formato_puntos,formato_veces , kpi,tabla_html
 
 os.environ["LOKY_MAX_CPU_COUNT"]=str(os.cpu_count()-1)
 

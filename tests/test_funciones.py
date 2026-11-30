@@ -1,5 +1,5 @@
-from datos import YEAR_DATOS,ratios
-from funciones import agrupar_empresas,buscar_atipicas,lista_alertas,ticker_de_url,vista_de_url
+from src.app.datos import YEAR_DATOS,ratios
+from src.app.funciones import agrupar_empresas , buscar_atipicas , lista_alertas,ticker_de_url, vista_de_url
 
 
 def test_ticker_de_url():
