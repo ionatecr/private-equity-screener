@@ -2,6 +2,8 @@
 
 **Ranking de empresas según tu tesis de inversión.** Aplicación web interactiva que traduce la tesis de un inversor en criterios cuantitativos, puntúa y ordena un universo de empresas y estima cómo pueden evolucionar sus métricas principales.
 
+**App desplegada:** [private-equity-screener.onrender.com](https://private-equity-screener.onrender.com/)
+
 Proyecto de la asignatura *Desarrollo de Aplicaciones para la Visualización de Datos* (curso 2026-2027).
 
 ## Motivación
