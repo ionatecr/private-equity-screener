@@ -8,3 +8,4 @@ Flask
 Flask-RESTful
 pytest
 matplotlib
+gunicorn
