@@ -10,7 +10,7 @@ vista_test=html.Div(
     style={"display": "none"},
     children=[
         html.H1("Cuéntanos tu tesis de inversión"),
-        html.P("Responde al test y ordenamos las empresas según lo bien que encajan con tu tesis. Podrás rehacerlo cuando quieras desde la barra lateral.", style=estilo_ayuda),
+        html.P("Responde al test y ordenamos las empresas según lo bien que encajan con tu tesis. Podrás rehacerlo cuando quieras desde el menú de arriba.", style=estilo_ayuda),
         html.Div(children=[
             html.Span("Punto de partida: "),
             html.Button("Value",id = "boton_value", n_clicks= 0,style=estilo_boton),

@@ -84,10 +84,10 @@ def figura_real_prediccion():
     for i in range(len(objetivos)):
         mejor =mejor_modelo(objetivos[i])
         df=detalle_modelos[(detalle_modelos["objetivo"]==objetivos[i]) & (detalle_modelos["modelo"]==mejor)]
-        fig.add_trace(go.Scatter(x= df["real"] * 100,y = df["prediccion"] * 100,text=df["ticker"], mode="markers",marker_color="#2f5bd3",showlegend=False),row=1, col=i+1)
+        fig.add_trace(go.Scatter(x= df["real"] * 100,y = df["prediccion"] * 100,text=df["ticker"], mode="markers",marker_color="#494fdf",showlegend=False),row=1, col=i+1)
         minimo=min(df["real"].min(),df["prediccion"].min()) * 100
         maximo=max(df["real"].max(), df["prediccion"].max()) * 100
-        fig.add_trace(go.Scatter(x=[minimo,maximo],y=[minimo, maximo],mode="lines",line= dict(color= "#94a3b8",dash= "dash") ,showlegend = False), row=1,col = i+1)
+        fig.add_trace(go.Scatter(x=[minimo,maximo],y=[minimo, maximo],mode="lines",line= dict(color= "#b5bcc2",dash= "dash") ,showlegend = False), row=1,col = i+1)
         fig.update_xaxes(title_text="Dato real (%)" , row=1,col=i+1)
     fig.update_yaxes(title_text = "Predicción (%)",row = 1,col=1)
     fig.update_layout(height=420)

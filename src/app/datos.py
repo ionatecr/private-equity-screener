@@ -33,12 +33,12 @@ NOMBRES_CORTOS ={
 }
 
 COLORES={
-    "crecimiento_ingresos": "#2f5bd3",
-    "margen_ebitda": "#38bdf8",
-    "conversion_caja": "#12a37b",
-    "deuda_neta_ebitda": "#f59e0b",
-    "capex_ventas": "#8b5cf6",
-    "ingresos": "#94a3b8",
+    "crecimiento_ingresos": "#494fdf",
+    "margen_ebitda": "#00a87e",
+    "conversion_caja": "#2fb5e8",
+    "deuda_neta_ebitda": "#ec7e00",
+    "capex_ventas": "#b06ee8",
+    "ingresos": "#8d969e",
 }
 
 OBJETIVOS_MODELOS={
