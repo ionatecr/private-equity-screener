@@ -16,6 +16,7 @@ from src.app.vistas import vista_comparar, vista_csv,vista_empresa, vista_grupos
 from src.features.ratios import calcular_ratios
 
 app=Dash(__name__)
+app.title="Private Equity Screener"
 server=app.server
 
 crear_api(server)

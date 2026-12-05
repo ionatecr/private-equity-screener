@@ -55,7 +55,7 @@ Las métricas utilizadas serán ingresos, EBITDA, margen EBITDA, CAPEX, caja, fl
 
 ```text
 SEC EDGAR  ->  Pipeline pandas  ->  Scoring y modelos  ->  API Flask  ->  App Dash (Render)
-(XBRL)         (limpieza, ratios)   (scikit-learn)         /score /predict
+(XBRL)         (limpieza, ratios)   (scikit-learn)         /api/ranking /api/prediccion
 ```
 
 - **Pipeline:** normalización de etiquetas XBRL, cálculo de ratios, filtro de empresas con al menos seis años de datos, tratamiento de nulos y valores extremos y construcción de una tabla de panel empresa-año.
@@ -69,7 +69,7 @@ SEC EDGAR  ->  Pipeline pandas  ->  Scoring y modelos  ->  API Flask  ->  App Da
 
 ```text
 private-equity-screener/
-├── data/                # caché de datos (no versionada) y datos de ejemplo
+├── data/                # CSV con los datos descargados de la SEC
 ├── notebooks/           # análisis exploratorio
 ├── src/
 │   ├── data/            # descarga y normalización desde EDGAR
@@ -103,7 +103,10 @@ Durante todo el semestre habrá commits y actualizaciones periódicas, además d
 python -m venv .venv
 source .venv/bin/activate        # En Windows: .venv\Scripts\activate
 pip install -r requirements.txt
+python -m src.app.app
 ```
+
+La app se abre en http://127.0.0.1:8050/.
 
 ## Riesgos
 
